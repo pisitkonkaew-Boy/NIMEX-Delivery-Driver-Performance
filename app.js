@@ -633,8 +633,9 @@ async function commitFiles(){const p=SET.plan;if(!p||SET.busy)return;SET.busy=tr
       if(p.seed.roster){await NXS.put('adm:roster',{list:p.seed.roster})}
       if(p.seed.settings){await NXS.put('adm:settings',p.seed.settings);await NXS.put('pub:cfg',{grades:p.seed.settings.grades})}}
     for(const x of p.plans){SET.msg='บันทึก '+x.m+'…';renderSet();await NXS.put('pub:'+x.m,x.pub);await NXS.put('adm:'+x.m,x.adm)}
+    if(window.__hubImport){SET.busy=false;SET.msg='บันทึกแล้ว';SET.plan=null;return{ok:true}}
     SET.msg='บันทึกแล้ว กำลังโหลดข้อมูลใหม่…';renderSet();setTimeout(()=>location.reload(),700)
-  }catch(e){SET.busy=false;SET.msg='บันทึกไม่สำเร็จ: '+e.message;renderSet()}}
+  }catch(e){SET.busy=false;SET.msg='บันทึกไม่สำเร็จ: '+e.message;renderSet();return{ok:false,msg:SET.msg}}}
 /* ---------- shell ---------- */
 const ICONS={why:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>',main:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
  detail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
@@ -794,5 +795,10 @@ function init(){
 /* ---------- hooks for export.js ---------- */
 S.day=latestDay();
 window.NX_APP={POS_CO,refresh:()=>{if(!groups().some(g=>g[0]===S.view)){S.view='main';try{history.replaceState(null,'','#main')}catch(x){}}S.sel=null;render()},overallOf,diligMonth,passPeople,dcDrivers,dropFor,DROP_POS,diligMonth,vg,workDays,wdInfo,holN,NE,S,M,DATA,$,esc,nf,pf,signed,kv,prevRange,prevName,withRange,dl,LOWK,personAgg,gradeOf,range,periodLabel,BYKEY,EMPTY,REGIONS,MAIN4,KPIS,GRP,POS_ALL,POS_SHORT,regionData,detailRows,rosterRows,diligRows,passDilig,headcount,openSheet,saveFile,pal,wkTxt,mLabel,MI,domI,TH,get cfg(){return S.cfg}};
+/* NIMEX Fleet Hub: รับไฟล์จาก "ศูนย์เติมไฟล์" ของ Hub — ใช้ตัวอ่านไฟล์และการบันทึกเดิมของหน้านี้ทั้งหมด ไม่มีสูตรใหม่
+   plan(files) = อ่านไฟล์แล้วคืนตัวอย่างแบบเดียวกับหน้าเติมไฟล์ · commit() = บันทึกเหมือนกดปุ่ม "บันทึกลงระบบ" (ไม่โหลดหน้าใหม่) */
+window.NX_IMPORT={v:1,accepts:['NIMEX06006','NIMEX026001'],ready:()=>!!window.ADMIN&&!!M,
+  plan:async files=>{window.__hubImport=1;await pickFiles(files);const p=SET.plan;return{ok:!!(p&&(p.plans.length||p.seed)),html:planHtml()}},
+  commit:async()=>{window.__hubImport=1;const r=await commitFiles();return r||{ok:false,msg:SET.msg||'ไม่มีข้อมูลให้บันทึก'}}};
 init();
 })();
