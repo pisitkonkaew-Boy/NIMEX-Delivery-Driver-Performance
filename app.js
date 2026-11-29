@@ -797,7 +797,7 @@ S.day=latestDay();
 window.NX_APP={POS_CO,refresh:()=>{if(!groups().some(g=>g[0]===S.view)){S.view='main';try{history.replaceState(null,'','#main')}catch(x){}}S.sel=null;render()},overallOf,diligMonth,passPeople,dcDrivers,dropFor,DROP_POS,diligMonth,vg,workDays,wdInfo,holN,NE,S,M,DATA,$,esc,nf,pf,signed,kv,prevRange,prevName,withRange,dl,LOWK,personAgg,gradeOf,range,periodLabel,BYKEY,EMPTY,REGIONS,MAIN4,KPIS,GRP,POS_ALL,POS_SHORT,regionData,detailRows,rosterRows,diligRows,passDilig,headcount,openSheet,saveFile,pal,wkTxt,mLabel,MI,domI,TH,get cfg(){return S.cfg}};
 /* NIMEX Fleet Hub: รับไฟล์จาก "ศูนย์เติมไฟล์" ของ Hub — ใช้ตัวอ่านไฟล์และการบันทึกเดิมของหน้านี้ทั้งหมด ไม่มีสูตรใหม่
    plan(files) = อ่านไฟล์แล้วคืนตัวอย่างแบบเดียวกับหน้าเติมไฟล์ · commit() = บันทึกเหมือนกดปุ่ม "บันทึกลงระบบ" (ไม่โหลดหน้าใหม่) */
-window.NX_IMPORT={v:1,accepts:['NIMEX06006','NIMEX026001'],ready:()=>!!window.ADMIN&&!!M,
+window.NX_IMPORT={v:1,accepts:['NIMEX06006','NIMEX026001'],ready:()=>!!window.ADMIN&&!!M&&typeof window.loadLib==='function',   /* loadLib มาจาก export.js ที่โหลดหลัง app.js */
   plan:async files=>{window.__hubImport=1;await pickFiles(files);const p=SET.plan;return{ok:!!(p&&(p.plans.length||p.seed)),html:planHtml()}},
   commit:async()=>{window.__hubImport=1;const r=await commitFiles();return r||{ok:false,msg:SET.msg||'ไม่มีข้อมูลให้บันทึก'}}};
 init();
