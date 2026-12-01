@@ -75,6 +75,8 @@ function wdInfo(a,b,rr,nc){const mo=M.months.find(m=>a>=m.a&&a<m.a+m.n);if(!mo)r
   for(let i=a;i<=hi;i++){const iso=isoI(i);if(rr&&((rr.start&&iso<rr.start)||(rr.end&&iso>rr.end)||SK.has(iso)))continue;days.add(i)}
   let rest=0;for(let k=0;k<4;k++){let ok=true;for(let j=0;j<7;j++)if(!days.has(mo.a+k*7+j)){ok=false;break}if(ok)rest++}
   const whole=a<=mo.a&&hi>=mo.a+mo.n-1&&days.has(mo.a)&&days.has(mo.a+mo.n-1);
+  /* วันที่ 29+ ที่ตรงกับวันอาทิตย์ (อาทิตย์ที่ 5 ของเดือน) นับเป็นวันหยุดอีก 1 วัน เมื่อดูทั้งเดือน */
+  if(whole){for(let i=mo.a+28;i<mo.a+mo.n;i++)if(days.has(i)&&dowI(i)===0){rest++;break}}
   return{den:Math.max(0,days.size-rest-(whole?holN(ymKey(mo)):0)),days,mo,rest,whole}}
 function workDays(a,b){return wdInfo(a,b,null).den}
 const MI=()=>M.months[S.mi];
