@@ -367,7 +367,7 @@ function whyPeriod(){const m=M.months[S.mi];if(whyMonth())return[m.a,m.a+m.n-1];
 function whyWk(){if(S.ww===-1)return 0;const w=weeksOf(S.mi);if(S.ww!=null)return Math.min(S.ww,w.length-1);const e=dataEndI();let k=-1;w.forEach((x,i)=>{if(x[1]<=e)k=i});if(k<0){w.forEach((x,i)=>{if(x[0]<=e&&k<0)k=i});if(k<0)k=0}return k}/* ค่าเริ่มต้น = สัปดาห์ล่าสุดที่ครบทั้งสัปดาห์ (วันอาทิตย์อยู่ในข้อมูลแล้ว) */
 function whyRows(){const [a,b]=whyPeriod(),end=dataEndI(),W=whyMap(),out=[];
   if(a>end)return out;
-  S.roster.forEach(r=>{if(!POS_ALL.includes(r.pos)||r.end)return;
+  S.roster.forEach(r=>{if(!POS_ALL.includes(r.pos)||r.pos==='พนักงาน DC'||r.end)return;
     const key=r.match||normKey(r.name),wi=wdInfo(a,b,r);if(!wi.days.size)return;
     const dd=DATA.drv[key],ds=new Set();if(dd)dd.r.forEach(q=>{if(wi.days.has(q[0]))ds.add(q[0])});
     const num=Math.min(ds.size,wi.den),need=Math.min(wi.den,Math.round((+S.cfg.minDays||6)*wi.days.size/7)),li=lastTrip(key),gap=li==null?null:end-li,fl=[];
@@ -794,7 +794,7 @@ function init(){
   render()}
 /* ---------- hooks for export.js ---------- */
 S.day=latestDay();
-window.NX_APP={POS_CO,refresh:()=>{if(!groups().some(g=>g[0]===S.view)){S.view='main';try{history.replaceState(null,'','#main')}catch(x){}}S.sel=null;render()},overallOf,diligMonth,passPeople,dcDrivers,dropFor,DROP_POS,diligMonth,vg,workDays,wdInfo,holN,NE,S,M,DATA,$,esc,nf,pf,signed,kv,prevRange,prevName,withRange,dl,LOWK,personAgg,gradeOf,range,periodLabel,BYKEY,EMPTY,REGIONS,MAIN4,KPIS,GRP,POS_ALL,POS_SHORT,regionData,detailRows,rosterRows,diligRows,passDilig,headcount,openSheet,saveFile,pal,wkTxt,mLabel,MI,domI,TH,get cfg(){return S.cfg}};
+window.NX_APP={POS_CO,whyRows,refresh:()=>{if(!groups().some(g=>g[0]===S.view)){S.view='main';try{history.replaceState(null,'','#main')}catch(x){}}S.sel=null;render()},overallOf,diligMonth,passPeople,dcDrivers,dropFor,DROP_POS,diligMonth,vg,workDays,wdInfo,holN,NE,S,M,DATA,$,esc,nf,pf,signed,kv,prevRange,prevName,withRange,dl,LOWK,personAgg,gradeOf,range,periodLabel,BYKEY,EMPTY,REGIONS,MAIN4,KPIS,GRP,POS_ALL,POS_SHORT,regionData,detailRows,rosterRows,diligRows,passDilig,headcount,openSheet,saveFile,pal,wkTxt,mLabel,MI,domI,TH,get cfg(){return S.cfg}};
 /* NIMEX Fleet Hub: รับไฟล์จาก "ศูนย์เติมไฟล์" ของ Hub — ใช้ตัวอ่านไฟล์และการบันทึกเดิมของหน้านี้ทั้งหมด ไม่มีสูตรใหม่
    plan(files) = อ่านไฟล์แล้วคืนตัวอย่างแบบเดียวกับหน้าเติมไฟล์ · commit() = บันทึกเหมือนกดปุ่ม "บันทึกลงระบบ" (ไม่โหลดหน้าใหม่) */
 window.NX_IMPORT={v:1,accepts:['NIMEX06006','NIMEX026001'],ready:()=>!!window.ADMIN&&!!M&&typeof window.loadLib==='function',   /* loadLib มาจาก export.js ที่โหลดหลัง app.js */
