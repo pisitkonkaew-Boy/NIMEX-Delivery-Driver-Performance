@@ -131,7 +131,7 @@ function personAgg(key,a,b,rr){const o=EMPTY(),x={found:false,days:0,wdDays:0,of
     const e=o.E;e[1]+=r[FI.bd];e[2]+=r[FI.bc];e[3]+=r[FI.od];e[4]+=r[FI.oc];e[5]+=r[FI.fcD];e[6]+=r[FI.fcC]}
   const d6=DATA.d6[key];if(d6)for(const r of d6){if(r[0]<a||r[0]>b||r[0]>endI)continue;const c=o.C;c[1]+=r[1];c[2]+=r[2];c[4]+=r[3];c[5]+=r[4];c[7]+=r[5];c[8]+=r[6];c[10]+=r[7];c[11]+=r[8]}
   /* อัตราขึ้นขับรายคน: วันที่มีใบรายการ ÷ วันทำการ (หยุดปกติสัปดาห์ละ 1 วัน หักนักขัตของเดือน) · ไม่เกิน 100% */
-  {const wi=wdInfo(a,b,rr);let num=0;if(dd)new Set(dd.r.filter(q=>q[0]>=a&&q[0]<=b).map(q=>q[0])).forEach(d=>{if(wi.days.has(d))num++});
+  {const wi=wdInfo(a,b,rr);let num=0;{const T=new Set(dd?dd.r.filter(q=>q[0]>=a&&q[0]<=b).map(q=>q[0]):[]);if(rr)credDays(rr).forEach(i=>{if(i>=a&&i<=b)T.add(i)});T.forEach(d=>{if(wi.days.has(d))num++})}
    const den=wi.den;num=Math.min(num,den);o.E[7]=num;o.E[8]=den;x.wdDays=num;x.den=den}
   x.o=o;return x}
 function lastTrip(key){const dd=DATA.drv[key];if(!dd||!dd.r.length)return null;let m=-1;for(const r of dd.r)if(r[0]>m)m=r[0];return m<0?null:m}
@@ -165,11 +165,13 @@ function rosterRows(){const[a,b]=range(),wd=workDays(a,b);
     return{r,key,x,m,p:probInfo(r),wd,abn:!monthHasTrips(key,S.mi),ov:null}}).map(q=>{q.ov=q.abn?null:overallOf(q.m);return q})}
 function passPeople(q){const r=q.r;if(S.pos&&r.pos!==S.pos)return false;if(S.dc&&r.branch!==S.dc)return false;if(S.prob==='on'&&!q.p.on)return false;if(S.prob==='off'&&q.p.on)return false;return true}
 /* ---------- diligence (นับจากเที่ยววิ่ง ไม่ใช้ตารางเข้างาน) ---------- */
+/* เพิ่มวันขึ้นขับ (แอดมินกำหนดรายคน): นับวันนั้นเป็นวันขึ้นขับ เช่น ไปเข้าซ่อมรถตามที่มอบหมาย — ไม่เพิ่มเที่ยว/บิล/ค่าจุดดรอป */
+function credDays(r){const o=new Set();(r&&Array.isArray(r.add)?r.add:[]).forEach(iso=>{const i=idxOfISO(iso);if(i!=null&&i>=0)o.add(i)});return o}
 function skipSet(r){return new Set(String(r.skip||'').split(/[\s,;]+/).filter(Boolean))}
 function diligMonth(){return M.months[S.mi]}
 function diligFor(r){
   const m=diligMonth();if(!m)return null;const dd=DATA.drv[r.match||normKey(r.name)],ND=m.n,cf=S.cfg;
-  const trip=new Set(dd?dd.r.filter(x=>x[0]>=m.a&&x[0]<m.a+m.n).map(x=>x[0]-m.a+1):[]);
+  const trip=new Set(dd?dd.r.filter(x=>x[0]>=m.a&&x[0]<m.a+m.n).map(x=>x[0]-m.a+1):[]),added=new Set();credDays(r).forEach(i=>{if(i>=m.a&&i<m.a+m.n&&!trip.has(i-m.a+1)){trip.add(i-m.a+1);added.add(i-m.a+1)}});
   const wi=wdInfo(m.a,m.a+ND-1,r),N=holN(ymKey(m)),kind=[];
   for(let d=1;d<=ND;d++)kind.push(!wi.days.has(m.a+d-1)?'-':trip.has(d)?'1':'0');
   /* รายสัปดาห์: ต้องขึ้นขับ minDays จาก 7 · เดือนที่มีนักขัต ลดเกณฑ์ได้ 1 สัปดาห์ (ลดตามจำนวนวันนักขัต) ให้สัปดาห์ที่ได้ประโยชน์ก่อน */
@@ -186,7 +188,7 @@ function diligFor(r){
   const mpend=dayLast<ND;let need=wi.den,miss=Math.max(0,need-have),full=need>0&&need-have<=(+cf.monthMiss||0),mult=cf.monthMode==='week'?wk.filter(w=>w.ok).length:1,monthly=full?(+cf.rateMonth)*mult:0,potMonthly=0,can=false;
   if(mpend){need=FU.den;const so=wi.days.size-have,allow=FU.days.size-FU.den+(+cf.monthMiss||0);miss=Math.max(0,so-allow);full=false;monthly=0;can=need>0&&so<=allow;
     potMonthly=can?(+cf.rateMonth)*(cf.monthMode==='week'?wk.filter(w=>w.ok||(w.pend&&w.started&&w.can)).length:1):0}
-  return{kind,trip,ND,wk,weekly,need,have:Math.min(have,Math.max(need,have)),miss,full,monthly,total:weekly+monthly,extra,hol:N,rest:wi.rest,whole:wi.whole,mpend,wpend:wk.some(w=>w.pend),potWeekly,potMonthly,pot:potWeekly+potMonthly,canMonth:can,dayLast,needNow:(()=>{let b=0;for(let k=0;k<4;k++){let a=false;for(let j=0;j<7;j++)if(wi.days.has(m.a+k*7+j)){a=true;break}if(a)b++}return Math.max(0,wi.days.size-b)})()}}
+  return{kind,trip,ND,wk,weekly,need,have:Math.min(have,Math.max(need,have)),miss,full,monthly,total:weekly+monthly,extra,hol:N,rest:wi.rest,whole:wi.whole,mpend,wpend:wk.some(w=>w.pend),potWeekly,potMonthly,pot:potWeekly+potMonthly,canMonth:can,dayLast,added,needNow:(()=>{let b=0;for(let k=0;k<4;k++){let a=false;for(let j=0;j<7;j++)if(wi.days.has(m.a+k*7+j)){a=true;break}if(a)b++}return Math.max(0,wi.days.size-b)})()}}
 function diligRows(){return S.roster.filter(r=>/รายวัน/.test(r.pos)).map(r=>({r,d:diligFor(r)}))}
 function passDilig(x){const r=x.r;if(S.dc&&r.branch!==S.dc)return false;return true}
 
@@ -372,11 +374,11 @@ function whyRows(){const [a,b]=whyPeriod(),end=dataEndI(),W=whyMap(),out=[];
   if(a>end)return out;
   S.roster.forEach(r=>{if(!POS_ALL.includes(r.pos)||r.pos==='พนักงาน DC'||r.end)return;
     const key=r.match||normKey(r.name),wi=wdInfo(a,b,r);if(!wi.days.size)return;
-    const dd=DATA.drv[key],ds=new Set();if(dd)dd.r.forEach(q=>{if(wi.days.has(q[0]))ds.add(q[0])});
+    const dd=DATA.drv[key],ds=new Set();if(dd)dd.r.forEach(q=>{if(wi.days.has(q[0]))ds.add(q[0])});credDays(r).forEach(i=>{if(wi.days.has(i))ds.add(i)});
     const num=Math.min(ds.size,wi.den),need=Math.min(wi.den,Math.round((+S.cfg.minDays||6)*wi.days.size/7)),li=lastTrip(key),gap=li==null?null:end-li,fl=[];
     if(wi.den>0&&ds.size===0)fl.push('ไม่ขึ้นขับเลย');
     if(!r.end&&li!=null&&gap>STALE_DAYS&&a<=end&&end<=b)fl.push(`ไม่ขึ้นขับเกิน 7 วัน (${gap} วัน)`);
-    if(whyMonth()){let bad=0,tot=0;weeksOf(S.mi).forEach(([wa,wb])=>{if(wa>end)return;const w2=wdInfo(wa,wb,r);if(!w2.days.size||w2.den<1)return;let n2=0;if(dd)dd.r.forEach(q=>{if(w2.days.has(q[0]))n2++});tot++;if(n2>0&&n2<Math.min(w2.den,Math.round((+S.cfg.minDays||6)*w2.days.size/7)))bad++});
+    if(whyMonth()){let bad=0,tot=0;weeksOf(S.mi).forEach(([wa,wb])=>{if(wa>end)return;const w2=wdInfo(wa,wb,r);if(!w2.days.size||w2.den<1)return;let n2=0;const s2=new Set();if(dd)dd.r.forEach(q=>{if(w2.days.has(q[0]))s2.add(q[0])});credDays(r).forEach(i=>{if(w2.days.has(i))s2.add(i)});n2=s2.size;tot++;if(n2>0&&n2<Math.min(w2.den,Math.round((+S.cfg.minDays||6)*w2.days.size/7)))bad++});
       if(bad)fl.push(`ขึ้นขับต่ำกว่าเกณฑ์ ${bad} จาก ${tot} สัปดาห์`)}
     else if(num>0&&num<need)fl.push(`ขึ้นขับต่ำกว่าเกณฑ์ (${num}/${need} วัน)`);
     if(!fl.length)return;
@@ -511,12 +513,21 @@ function diligCharts(){const P=pal(),ok=diligRows().filter(x=>x.d&&passDilig(x))
   $('#ch-split').innerHTML=donut({parts,center:nf(w+m),sub:'บาท',P,unit:'บาท'});
   $('#lg-split').innerHTML=parts.map(p=>`<span><i style="background:${p.c}"></i>${p.l} ${nf(p.v)}</span>`).join('')}
 function openSheet(html){$('#ov-root').innerHTML=`<div class="ov" data-act="close"><div class="sheet" role="dialog" aria-modal="true" data-stop="1"><button class="close" type="button" data-act="close" aria-label="ปิด">✕</button>${html}</div></div>`;const c=$('#ov-root .close');if(c)c.focus()}
+function dayAddBox(r,d,m){const ed=S.dayEd&&S.dayEd.code===r.code?S.dayEd.day:null,iso=k=>isoI(m.a+k-1);let h='';
+  if(ed){h+=`<div class="warnbox"><b>เพิ่มวันขึ้นขับ ${ed} ${TH[m.m]} ${m.y+543}</b> (${DOWN[dowI(m.a+ed-1)]}) · นับเป็นวันขึ้นขับของคนนี้ ไม่เพิ่มเที่ยว/บิล/ค่าจุดดรอป<div class="form" style="margin-top:8px"><label>เหตุผล (เช่น นำรถเข้าซ่อมตามที่มอบหมาย)<input id="da-why" maxlength="120"></label></div><div style="margin-top:8px;display:flex;gap:8px"><button class="btn" type="button" data-act="dayaddsave:${esc(r.code)}|${ed}">บันทึก</button><button class="btn" type="button" data-act="dayaddx:">ยกเลิก</button></div></div>`}
+  const L=[...d.added].sort((a,b)=>a-b);
+  if(L.length)h+=`<div class="say" style="margin:6px 0">วันที่ผู้ดูแลเพิ่มให้: ${L.map(k=>`${k} ${TH[m.m]}${(r.addn&&r.addn[iso(k)])?' ('+esc(r.addn[iso(k)])+')':''} <button class="btn" type="button" data-act="dayaddrm:${esc(r.code)}|${k}">ยกเลิก</button>`).join(' · ')}</div>`;
+  else if(!ed)h+=`<div class="say" style="margin:6px 0">ผู้ดูแลกดที่ช่องสีแดงเพื่อเพิ่มเป็นวันขึ้นขับ (ผู้ชมจะเห็นเป็นวันขึ้นขับปกติ)</div>`;
+  return h}
+function dayAddApply(code,day,on,why){const m=diligMonth(),r=S.roster.find(x=>x.code===code);if(!r)return;const iso=isoI(m.a+day-1);r.add=(r.add||[]).filter(x=>x!==iso);r.addn=Object.assign({},r.addn||{});
+  if(on){r.add.push(iso);r.add.sort();if(why)r.addn[iso]=why;else delete r.addn[iso]}else delete r.addn[iso];if(!r.add.length){delete r.add;delete r.addn}else if(!Object.keys(r.addn).length)delete r.addn;
+  S.dayEd=null;saveRoster();render();sheetDilig(code)}
 function sheetDilig(code){const r=S.roster.find(x=>x.code===code);if(!r)return;const d=diligFor(r);if(!d)return;const m=diligMonth(),ND=d.ND;
-  const cells=()=>{let s='';for(let k=1;k<=ND;k++){const t=d.kind[k-1],di=m.a+k-1;const cl=t==='1'?'on':t==='0'?'miss':'off';
-    s+=`<td><i class="${cl}" data-tip="${k} ${TH[m.m]} · ${DOWN[dowI(di)]} · ${t==='1'?'ขึ้นขับ':t==='0'?'ไม่ได้ขึ้นขับ':'ไม่อยู่ในช่วงทำงาน'}"></i></td>`}return s};
+  const cells=()=>{let s='';for(let k=1;k<=ND;k++){const t=d.kind[k-1],di=m.a+k-1;const ad=d.added.has(k)&&window.ADMIN,cl=(t==='1'?'on':t==='0'?'miss':'off')+(ad?' add':''),clk=window.ADMIN&&((t==='0'&&k<=d.dayLast)||d.added.has(k));
+    s+=`<td><i class="${cl}"${clk?` data-act="dayadd:${esc(code)}|${k}" style="cursor:pointer"`:''} data-tip="${k} ${TH[m.m]} · ${DOWN[dowI(di)]} · ${t==='1'?(ad?'ขึ้นขับ (เพิ่มโดยผู้ดูแล)':'ขึ้นขับ'):t==='0'?'ไม่ได้ขึ้นขับ':'ไม่อยู่ในช่วงทำงาน'}"></i></td>`}return s};
   let h=`<h2>${esc(r.name)}</h2><div class="chips"><span class="chip">${esc(r.code)}</span><span class="chip">${esc(r.branch)}</span><span class="chip">เริ่ม ${esc(fdate(r.start))}</span>${r.skip?`<span class="chip">วันยกเว้น ${esc(r.skip)}</span>`:''}</div>`;
   h+=`<div class="stats"><div class="stat"><b>${nf(d.total)}</b><span>เบี้ยขยัน (บาท)${d.pot>0?' · มีโอกาสอีก '+nf(d.pot):''}</span></div><div class="stat"><b>${nf(d.weekly)} + ${nf(d.monthly)}</b><span>สัปดาห์ + เดือน</span></div><div class="stat"><b>${d.have}/${d.mpend?d.needNow:d.need}</b><span>ขึ้นขับ / วันที่ต้องมา${d.mpend?' (ถึงวันนี้ · ไม่รวมวันหยุด)':''}</span></div><div class="stat"><b>${d.miss}</b><span>ขาด (วัน)</span></div></div>`;
-  h+=`<div class="tw"><table class="heat"><thead><tr><th></th>${Array.from({length:ND},(_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody><tr><td>เที่ยววิ่ง</td>${cells()}</tr></tbody></table></div><div class="legend"><span><i style="background:var(--s1)"></i>ขึ้นขับ</span><span><i style="background:var(--bad)"></i>ไม่ขึ้นขับ</span></div>`;
+  h+=`<div class="tw"><table class="heat"><thead><tr><th></th>${Array.from({length:ND},(_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody><tr><td>เที่ยววิ่ง</td>${cells()}</tr></tbody></table></div><div class="legend"><span><i style="background:var(--s1)"></i>ขึ้นขับ</span><span><i style="background:var(--bad)"></i>ไม่ขึ้นขับ</span>${window.ADMIN?'<span><i class="add" style="background:var(--s1);outline:2px dashed var(--gold);outline-offset:-2px"></i>เพิ่มวันขึ้นขับ (เห็นเฉพาะผู้ดูแล)</span>':''}</div>`+(window.ADMIN?dayAddBox(r,d,m):'');
   h+=`<div class="tw"><table class="t"><thead><tr><th class="pl l">รอบ</th><th class="pl">วันที่นับได้</th><th class="pl">เบี้ย (บาท)</th></tr></thead><tbody>`+
    [0,1,2,3].map(i=>`<tr><td class="l">สัปดาห์ ${i+1} (${i*7+1}–${(i+1)*7} ${TH[m.m]})</td><td>${d.wk[i].n} / ${d.wk[i].req}${d.wk[i].len?' <small>(ลดเกณฑ์นักขัต)</small>':''}</td><td>${d.wk[i].pend?(d.wk[i].started?pendTag+' <small>'+(d.wk[i].can?'มีโอกาสได้ '+nf(+S.cfg.rateWeek):'ไม่ทันเกณฑ์')+'</small>':'<small>ยังไม่ถึง</small>'):nf(d.wk[i].pay)}</td></tr>`).join('')+
    `<tr class="sum"><td class="l">รายเดือน (รวมวันที่ 29–${ND})</td><td>${d.have}/${d.mpend?d.needNow:d.need} (ขาดได้ ${+S.cfg.monthMiss||0})</td><td>${d.mpend?pendTag+' <small>'+(d.canMonth?'มีโอกาสได้ '+nf(d.potMonthly):'ไม่ทันเกณฑ์')+'</small>':nf(d.monthly)}</td></tr></tbody></table></div>`;
@@ -705,6 +716,10 @@ document.addEventListener('click',e=>{
   if(k==='dropxl')return dropExport();
   if(k==='whysave')return whySave(v);
   if(k==='whydel')return whyDel(v);
+  if(k==='dayadd'){const[c,dy]=v.split('|');S.dayEd={code:c,day:+dy};const q=S.roster.find(x=>x.code===c),m=diligMonth(),iso=isoI(m.a+(+dy)-1);if(q&&(q.add||[]).includes(iso)){return dayAddApply(c,+dy,false)}return sheetDilig(c)}
+  if(k==='dayaddsave'){const[c,dy]=v.split('|');const w=($('#da-why')||{}).value||'';if(!w.trim()){const e=$('#da-why');if(e){e.placeholder='ต้องใส่เหตุผลก่อนบันทึก';e.style.borderColor='var(--bad)';e.focus()}return}return dayAddApply(c,+dy,true,w.trim().slice(0,120))}
+  if(k==='dayaddx'){const c=S.dayEd&&S.dayEd.code;S.dayEd=null;return c?sheetDilig(c):void 0}
+  if(k==='dayaddrm'){const[c,dy]=v.split('|');return dayAddApply(c,+dy,false)}
   if(k==='wclear'){if(!S.wcArm){S.wcArm=true;return renderView()}return whyClear()}
   if(k==='wclearx'){S.wcArm=false;return renderView()}
   if(k==='whyok')return whyOk(v);
