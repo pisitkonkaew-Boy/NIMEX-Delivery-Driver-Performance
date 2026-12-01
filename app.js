@@ -446,10 +446,12 @@ function resignRows(){const W=Object.values(whyMap()),by=new Map();W.forEach(it=
   const out=[];S.roster.forEach(r=>{const its=(by.get(r.code)||[]).slice().sort((x,y)=>String(y.at||'').localeCompare(String(x.at||''))),rs=its.find(i=>i.reason==='ลาออก');if(!r.end&&!rs)return;
     const it=rs||its[0]||null,key=r.match||normKey(r.name),li=lastTrip(key);
     out.push({r,it,n:its.length,li,end:r.end||'',rd:r.end||(rs&&rs.rd)||'',st:r.end?'ลาออก':'รอผู้ดูแลยืนยัน'})});
-  return out.filter(x=>!S.dc||x.r.branch===S.dc)}
+  return out.filter(x=>(!S.dc||x.r.branch===S.dc)&&(!S.rsM||String(x.rd).slice(0,7)===S.rsM))}
+function resignMonths(){const set=new Set();S.roster.forEach(r=>{if(r.end)set.add(String(r.end).slice(0,7))});Object.values(whyMap()).forEach(i=>{if(i&&i.reason==='ลาออก'&&i.rd)set.add(String(i.rd).slice(0,7))});return [...set].sort().reverse()}
 function viewResign(){if(noPriv())return noPriv();let h=pageHead('NIM Express · SEAL Gold Chain','ประวัติลาออก','พนักงานที่ลาออกหรือแจ้งลาออก เก็บไว้เป็นประวัติ ไม่หายไปแม้ล้างคำชี้แจง');
   if(!S.rosterReady)return h+'<div class="card empty">กำลังโหลดรายชื่อ…</div>';
   const rows=resignRows(),done=rows.filter(x=>x.r.end).length;
+  h+=`<div class="tools" style="gap:8px;align-items:center"><label>เดือนที่ลาออก <select id="f-rsm"><option value="">ทั้งหมด</option>${resignMonths().map(ym=>`<option value="${ym}"${S.rsM===ym?' selected':''}>${TH[+ym.slice(5,7)]} ${+ym.slice(0,4)+543}</option>`).join('')}</select></label><span class="say">กดที่ชื่อเพื่อดูรายละเอียดของเดือนที่ลาออก</span></div>`;
   h+=`<div class="kpis">`+kpi({l:'ทั้งหมด (คน)',v:nf(rows.length),d:S.dc?esc(S.dc):'ทุก DC'})+kpi({l:'ลาออก (มีวันสิ้นสุดแล้ว)',v:nf(done),d:''})+kpi({l:'รอผู้ดูแลยืนยัน',v:nf(rows.length-done),d:''})+`</div>`;
   h+=`<div class="card"><div class="sec-h"><h2>รายชื่อ</h2><span><button class="btn" type="button" data-act="resignxl">ส่งออก Excel</button></span></div><div class="msg" id="xl-msg"></div><div id="z-table">${resignTable(rows)}</div></div>`;
   return h}
@@ -716,7 +718,7 @@ document.addEventListener('click',e=>{
   if(k==='pos'){S.pos=S.pos===v?'':v;return renderView()}
   if(k==='abn'){S.abn=v==='1';return renderView()}
   if(k==='sort'){const[id,c]=[v.slice(0,v.lastIndexOf(':')),v.slice(v.lastIndexOf(':')+1)],o=S.sort[id]||{};S.sort[id]=o.k===c?{k:c,dir:o.dir==='desc'?'asc':'desc'}:{k:c,dir:'desc'};return zones()}
-  if(k==='row'){S.sel=v;zones();return S.view==='why'?sheetWhy(v):S.view==='drop'?sheetDrop(v):S.view==='dilig'?sheetDilig(v):S.view==='detail'?sheetDC(v):S.view==='company'?sheetPerson(v):void 0}
+  if(k==='row'){S.sel=v;zones();if(S.view==='resign'){const q=resignRows().find(x=>x.r.code===v),ym=q&&String(q.rd).slice(0,7),mi=ym?M.months.findIndex(x=>ymKey(x)===ym):-1;if(mi>=0&&S.mi!==mi){S.mi=mi;S.wk=0;S.ww=null;S.day=latestDay();render()}return sheetPerson(v)}return S.view==='why'?sheetWhy(v):S.view==='drop'?sheetDrop(v):S.view==='dilig'?sheetDilig(v):S.view==='detail'?sheetDC(v):S.view==='company'?sheetPerson(v):void 0}
   if(k==='goroster'){S.setTab='roster';return setView('settings')}
   if(k==='stab'){S.setTab=v;S.msg='';S.confirm=null;return renderView()}
   if(k==='delq'){S.confirm=v;return renderView()}
@@ -739,7 +741,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='f-mo'||t.id==='f-ww'){S.wcA=S.wcB=null}if(t.id==='f-mo'){S.mi=+t.value;S.wk=0;S.ww=null;S.day=latestDay();return render()}if(t.id==='f-ww'){S.ww=+t.value;return render()}if(t.id==='f-ws'){S.ws=t.value;return render()}if(t.id==='f-wk'){S.wk=+t.value;return render()}if(t.id==='f-day'){S.day=+t.value;return render()}
   if(t.id==='why-imp'){const f=t.files&&t.files[0];t.value='';if(f)whyImport(f);return}
   if(t.id==='w-reason'){const l=$('#w-rdl');if(l)l.hidden=t.value!=='ลาออก';return}
-  if(t.id==='wc-a'||t.id==='wc-b'){if(t.id==='wc-a')S.wcA=t.value;else S.wcB=t.value;S.wcArm=false;return renderView()}if(t.id==='f-rg'){S.region=t.value;return render()}if(t.id==='f-dc'){S.dc=t.value;if(S.view==='why'){try{localStorage.setItem('nimex-why-dc',t.value)}catch(e){}}return render()}if(t.id==='f-prob'){S.prob=t.value;return render()}
+  if(t.id==='f-rsm'){S.rsM=t.value;return render()}if(t.id==='wc-a'||t.id==='wc-b'){if(t.id==='wc-a')S.wcA=t.value;else S.wcB=t.value;S.wcArm=false;return renderView()}if(t.id==='f-rg'){S.region=t.value;return render()}if(t.id==='f-dc'){S.dc=t.value;if(S.view==='why'){try{localStorage.setItem('nimex-why-dc',t.value)}catch(e){}}return render()}if(t.id==='f-prob'){S.prob=t.value;return render()}
   if(t.id==='rpos'){S.rpos=t.value;return renderView()}
   if(t.dataset&&t.dataset.f)return saveField(t.dataset.c,t.dataset.f,t.value)});
 document.addEventListener('click',e=>{if(e.target.id==='a-add')addMember();if(e.target.id==='p-save')saveCfg();if(e.target.id==='xl-go')exportXlsx()});
