@@ -16,7 +16,8 @@ const idxOfISO=s=>Math.round((Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,
 const fdate=s=>{if(!s)return '—';const p=s.split('-');return (+p[2])+' '+TH[+p[1]]+' '+(+p[0]+543)};
 const POS_OP='รถผู้ประกอบการ';
 const POS_SHORT=p=>/รายวัน/.test(p)?'รายวัน':/รายเดือน/.test(p)?'รายเดือน':p;
-const POS_CO=()=>POS_ALL.filter(p=>p!==POS_OP);
+const POS_HIDE=p=>p===POS_OP||p==='พนักงาน DC';
+const POS_CO=()=>POS_ALL.filter(p=>!POS_HIDE(p));
 const POS_ALL=['พนักงานขับรถประจำสาขา (รายวัน)','พนักงานขับรถประจำสาขา (รายเดือน)','DC จ้างขับ','Outsource ANAR','Outsource MR','พนักงาน DC','รถผู้ประกอบการ'];
 const GRP=['รถบริษัท','รถผู้ประกอบการ'];
 const REGIONS=['BKK','กลาง','ตะวันออก','ตะวันตก','เหนือบน','เหนือกลาง','เหนือล่าง','อีสานบน','อีสานกลาง','อีสานล่าง','ใต้บน','ใต้ล่าง','อื่นๆ'];
@@ -158,7 +159,7 @@ function newNames(){const inR=new Set(S.roster.map(r=>r.match||normKey(r.name)))
 function monthHasTrips(key,mi){const m=M.months[mi],dd=DATA.drv[key];return !!dd&&dd.r.some(r=>r[0]>=m.a&&r[0]<m.a+m.n)}
 const endedBefore=(r,a)=>!!(r.end&&r.end<isoI(a));
 function rosterRows(){const[a,b]=range(),wd=workDays(a,b);
-  return S.roster.filter(r=>r.pos!==POS_OP&&!endedBefore(r,a)).map(r=>{const key=r.match||normKey(r.name),x=personAgg(key,a,b,r),k=kv(x.o,'all'),m={drive:k.drive,bills:k.bills,billsC:k.billsC,cost:k.cost,pick:k.pick};
+  return S.roster.filter(r=>!POS_HIDE(r.pos)&&!endedBefore(r,a)).map(r=>{const key=r.match||normKey(r.name),x=personAgg(key,a,b,r),k=kv(x.o,'all'),m={drive:k.drive,bills:k.bills,billsC:k.billsC,cost:k.cost,pick:k.pick};
     return{r,key,x,m,p:probInfo(r),wd,abn:!monthHasTrips(key,S.mi),ov:null}}).map(q=>{q.ov=q.abn?null:overallOf(q.m);return q})}
 function passPeople(q){const r=q.r;if(S.pos&&r.pos!==S.pos)return false;if(S.dc&&r.branch!==S.dc)return false;if(S.prob==='on'&&!q.p.on)return false;if(S.prob==='off'&&q.p.on)return false;return true}
 /* ---------- diligence (นับจากเที่ยววิ่ง ไม่ใช้ตารางเข้างาน) ---------- */
@@ -239,7 +240,7 @@ function detailTable(){const rows=detailRows().filter(passDetail),pr=prevRange()
   return table({id:'detail',cols,rows,rowKey:r=>String(r.i)})}
 /* คนขับทั้งหมดใน DC: เฉพาะพนักงานในรายชื่อ (5 กลุ่มการจ้าง) */
 function dcDrivers(dc){const[a,b]=range(),have=new Set(),out=[];
-  S.roster.forEach(r=>{if(r.branch!==dc||!POS_ALL.includes(r.pos)||r.pos===POS_OP||endedBefore(r,a))return;const key=r.match||normKey(r.name);have.add(key);const x=personAgg(key,a,b,r),k=kv(x.o,'all'),m={drive:k.drive,bills:k.bills,billsC:k.billsC,cost:k.cost,pick:k.pick},abn=!monthHasTrips(key,S.mi);out.push({r,key,m,abn,ov:abn?null:overallOf(m),pos:r.pos,name:r.name,code:r.code})});
+  S.roster.forEach(r=>{if(r.branch!==dc||!POS_ALL.includes(r.pos)||POS_HIDE(r.pos)||endedBefore(r,a))return;const key=r.match||normKey(r.name);have.add(key);const x=personAgg(key,a,b,r),k=kv(x.o,'all'),m={drive:k.drive,bills:k.bills,billsC:k.billsC,cost:k.cost,pick:k.pick},abn=!monthHasTrips(key,S.mi);out.push({r,key,m,abn,ov:abn?null:overallOf(m),pos:r.pos,name:r.name,code:r.code})});
   return out}
 function dcDriversHtml(dc){if(!S.roster.length&&!Object.keys(DATA.drv||{}).length)return '';
   const rows=dcDrivers(dc),pr=prevRange(),pm=pr?new Map(withRange(pr,()=>dcDrivers(dc)).map(q=>[q.key,q])):null;
