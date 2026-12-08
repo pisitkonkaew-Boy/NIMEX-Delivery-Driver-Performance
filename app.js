@@ -279,7 +279,7 @@ function groupsTable(rows){
   G.map((g,gi)=>`<tr data-act="pos:${esc(g.pos)}"${S.pos===g.pos?' class="sel"':''}><td class="l"><b>${esc(g.pos)}</b><small class="abcc">${nf(g.mem.length)} คน · มีเที่ยววิ่ง ${nf(g.act.length)}${g.mem.length-g.act.length?` · ผิดปกติ ${nf(g.mem.length-g.act.length)}`:''}</small></td>${MAIN4.map(([k])=>cell(g,gi,k)).join('')}</tr>`).join('')+`</tbody></table></div></div>`}
 const noPriv=()=>!window.ADMIN&&!S.roster.length?`<div class="card empty">เซิร์ฟเวอร์ยังไม่ส่งข้อมูลรายบุคคลให้ผู้ชม · ผู้ดูแลต้องวางโค้ด Apps Script เวอร์ชันล่าสุด (ไฟล์ Code.gs.txt) แล้ว Deploy เป็น New version จากนั้นกด "บันทึกการตั้งค่า" ที่ ตั้งค่า → เงื่อนไขและเกณฑ์ อีกครั้ง</div>`:'';
 function viewCompany(){if(noPriv())return noPriv();const rows=rosterRows(),m=MI();
-  let h=pageHead('NIM Express · SEAL Gold Chain','รถบริษัท',null)+noteMain();
+  let h=pageHead('NIM Express · SEAL Gold Chain','รถบริษัท',null)+noteMain()+`<div class="tools" style="gap:8px;align-items:center"><button class="btn" type="button" data-act="driveXl">ส่งออก Excel อัตราการขึ้นขับ รายวัน (เดือนที่เลือก)</button><span class="msg" id="xl-msg"></span></div>`;
   if(!S.rosterReady)return h+'<div class="card empty">กำลังโหลดรายชื่อ…</div>';
   if(!S.roster.length)return h+`<div class="card empty">ยังไม่มีรายชื่อพนักงาน${S.canEdit?' · ไปที่ "ตั้งค่า" เพื่อเพิ่มรายชื่อ':''}</div>`;
   const abn=rows.filter(q=>q.abn&&passPeople(q));
@@ -481,6 +481,39 @@ async function resignCancel(code){const r=S.roster.find(x=>x.code===code),m=$('#
     r.rcx=(r.rcx||[]).concat([{end:was||(q&&q.rd)||'',at:new Date().toISOString().slice(0,10),why}]);delete r.end;await NXS.put('adm:roster',{list:S.roster});
     const j=await NXS.loadAdmin(),d=j['adm:why']||{items:{}};let n=0;Object.keys(d.items).forEach(id=>{const it=d.items[id];if(it&&it.code===code&&it.reason==='ลาออก'){delete d.items[id];n++}});if(n){await NXS.put('adm:why',d);window.__WHY=d.items}
     $('#ov-root').innerHTML='';render()}catch(e){console.error(e);set('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}}
+/* ---------- Excel: อัตราการขึ้นขับ รถบริษัท รายวัน (ชีตเดียว แยกกลุ่มการจ้าง) ---------- */
+const MFULL=['','มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+function driveRateData(){const m=diligMonth(),a=m.a,b=m.a+m.n-1,days=[];for(let k=0;k<m.n;k++)days.push({n:k+1,dow:DOWN[dowI(a+k)]});
+  const groups=POS_CO().map(pos=>{const people=S.roster.filter(r=>r.pos===pos&&!endedBefore(r,a)&&!(r.start&&r.start>isoI(b))).sort((x,y)=>String(x.branch).localeCompare(String(y.branch),'th')||String(x.name).localeCompare(String(y.name),'th')).map(r=>{const d=diligFor(r);if(!d)return null;
+      const dd=DATA.drv[r.match||normKey(r.name)],trip=new Set(dd?dd.r.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[0]-a+1):[]);credDays(r).forEach(i=>{if(i>=a&&i<=b)trip.add(i-a+1)});
+      const cells=d.kind.map((t,j)=>{const iso=isoI(a+j);if((r.start&&iso<r.start)||(r.end&&iso>r.end))return -1;if(trip.has(j+1))return 1;return t==='0'&&j+1<=d.dayLast?0:2});return{code:r.code,name:r.name,dc:r.branch,end:r.end||'',cells,have:d.have,need:d.mpend?d.needNow:d.need}}).filter(Boolean);return{name:pos,people}}).filter(g=>g.people.length);
+  return{y:m.y,mo:m.m,title:`เที่ยววิ่งรายวัน — ${MFULL[m.m]} ${m.y+543} (1–${m.n} ${TH[m.m]} ${m.y})`,sub:`อัตราการขึ้นขับ รถบริษัท · ข้อมูลถึงวันที่ ${dataEndTxt()}`,days,groups}}
+function driveRateBuild(XL,D){const wb=new XL.Workbook(),ws=wb.addWorksheet('อัตราการขึ้นขับ '+MFULL[D.mo]+' '+(D.y+543)),ND=D.days.length,C0=4,cL=C0+ND-1,cH=cL+1,cN=cL+2,cP=cL+3;
+  const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),thin={style:'thin',color:{argb:'FFD0D7E2'}},bd={top:thin,left:thin,bottom:thin,right:thin};
+  const NAVY='FF0B2A5B',GOLD='FFFCF3D6',BLUE='FFDCE9FB',RED='FFFAD4D8',GREY='FFEDEFF3';
+  ws.mergeCells(1,1,1,cP);ws.getCell(1,1).value=D.title;ws.getCell(1,1).font={bold:true,size:16,color:{argb:NAVY}};
+  ws.mergeCells(2,1,2,cP);ws.getCell(2,1).value=D.sub+'  ·  1 = ขึ้นขับ · ช่องแดง = ไม่ขึ้นขับ · – = ไม่อยู่ในช่วงทำงาน/หลังลาออก';ws.getCell(2,1).font={size:11,color:{argb:'FF5A6478'}};
+  const h1=ws.getRow(4),h2=ws.getRow(5);['รหัส','ชื่อ','DC'].forEach((t,i)=>{ws.mergeCells(4,i+1,5,i+1);h1.getCell(i+1).value=t});
+  D.days.forEach((d,k)=>{h1.getCell(C0+k).value=d.n;h2.getCell(C0+k).value=d.dow});
+  [[cH,'วันขึ้นขับ'],[cN,'วันทำการ'],[cP,'% ขึ้นขับ']].forEach(([c,t])=>{ws.mergeCells(4,c,5,c);h1.getCell(c).value=t});
+  for(let c=1;c<=cP;c++)[h1,h2].forEach(r=>{const x=r.getCell(c);x.fill=fill(NAVY);x.font={bold:true,color:{argb:'FFFFFFFF'}};x.alignment={horizontal:'center',vertical:'middle'};x.border=bd});
+  let row=6;const tot={cnt:new Array(ND).fill(0),have:0,need:0};
+  const pct=(h,n)=>n>0?h/n:null,setPct=(cell,v)=>{cell.value=v;cell.numFmt='0.0%';cell.alignment={horizontal:'center'}};
+  D.groups.forEach(g=>{ws.mergeCells(row,1,row,cP);const gc=ws.getCell(row,1);gc.value=`${g.name} · ${g.people.length} คน`;gc.font={bold:true,color:{argb:'FFFFFFFF'},size:12};gc.fill=fill('FF1D57B8');row++;
+    const gs=row,cnt=new Array(ND).fill(0);let gh=0,gn=0;
+    g.people.forEach(p=>{const r=ws.getRow(row);r.getCell(1).value=p.code;r.getCell(2).value=p.name+(p.end?' (ลาออก '+p.end+')':'');r.getCell(3).value=p.dc;
+      p.cells.forEach((v,k)=>{const c=r.getCell(C0+k);c.alignment={horizontal:'center'};if(v===1){c.value=1;c.fill=fill(BLUE);cnt[k]++;tot.cnt[k]++}else if(v===0){c.fill=fill(RED)}else if(v===-1){c.value='–';c.font={color:{argb:'FF9AA3B2'}};c.fill=fill(GREY)}});
+      r.getCell(cH).value=p.have;r.getCell(cN).value=p.need;r.getCell(cH).alignment=r.getCell(cN).alignment={horizontal:'center'};setPct(r.getCell(cP),pct(p.have,p.need));
+      for(let c=1;c<=cP;c++)r.getCell(c).border=bd;gh+=p.have;gn+=p.need;row++});
+    const r=ws.getRow(row);r.getCell(2).value='รวมกลุ่ม · '+g.name;cnt.forEach((v,k)=>{r.getCell(C0+k).value=v;r.getCell(C0+k).alignment={horizontal:'center'}});r.getCell(cH).value=gh;r.getCell(cN).value=gn;setPct(r.getCell(cP),pct(gh,gn));
+    for(let c=1;c<=cP;c++){const x=r.getCell(c);x.fill=fill(GOLD);x.font={bold:true};x.border=bd}tot.have+=gh;tot.need+=gn;row+=2});
+  const r=ws.getRow(row);r.getCell(2).value='รวมทั้งหมด รถบริษัท';tot.cnt.forEach((v,k)=>{r.getCell(C0+k).value=v;r.getCell(C0+k).alignment={horizontal:'center'}});r.getCell(cH).value=tot.have;r.getCell(cN).value=tot.need;setPct(r.getCell(cP),pct(tot.have,tot.need));
+  for(let c=1;c<=cP;c++){const x=r.getCell(c);x.fill=fill(NAVY);x.font={bold:true,color:{argb:'FFFFFFFF'}};x.border=bd}
+  ws.getColumn(1).width=10;ws.getColumn(2).width=30;ws.getColumn(3).width=26;for(let k=0;k<ND;k++)ws.getColumn(C0+k).width=4.2;ws.getColumn(cH).width=12;ws.getColumn(cN).width=12;ws.getColumn(cP).width=12;
+  ws.views=[{state:'frozen',xSplit:3,ySplit:5}];ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0};return wb}
+async function driveRateExport(){const msg=$('#xl-msg'),set=t=>{if(msg)msg.textContent=t};set('กำลังสร้างไฟล์…');
+  try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js')}catch(e){set('โหลดตัวสร้าง Excel ไม่สำเร็จ ลองใหม่อีกครั้ง');return}
+  try{const D=driveRateData();if(!D.groups.length){set('ไม่มีรายชื่อรถบริษัทให้ส่งออก');return}const wb=driveRateBuild(window.ExcelJS,D),buf=await wb.xlsx.writeBuffer();await saveFile(`NIMEX-DriveRate-${D.y}-${String(D.mo).padStart(2,'0')}.xlsx`,new Blob([buf]));set('ดาวน์โหลดไฟล์แล้ว')}catch(e){console.error(e);set('สร้างไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง')}}
 async function resignExport(){const msg=$('#xl-msg'),set=t=>{if(msg)msg.textContent=t};set('กำลังสร้างไฟล์…');
   try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js')}catch(e){set('โหลดตัวสร้าง Excel ไม่สำเร็จ ลองใหม่อีกครั้ง');return}
   try{const wb=new window.ExcelJS.Workbook(),ws=wb.addWorksheet('ประวัติลาออก');ws.addRow(['รหัส','ชื่อ','DC','กลุ่ม','วันเริ่มงาน','สาเหตุที่ชี้แจง','รายละเอียด','ผู้ชี้แจง','เวลาชี้แจง','สถานะ','วันที่ลาออก']);
@@ -737,6 +770,7 @@ document.addEventListener('click',e=>{
   if(k==='dayaddrm'){const[c,dy]=v.split('|');return dayAddApply(c,+dy,false)}
   if(k==='rcancel')return sheetResignCancel(v);
   if(k==='rcancelok')return resignCancel(v);
+  if(k==='driveXl')return driveRateExport();
   if(k==='nndc')return addNew(+v,'พนักงาน DC');
   if(k==='wclear'){if(!S.wcArm){S.wcArm=true;return renderView()}return whyClear()}
   if(k==='wclearx'){S.wcArm=false;return renderView()}
