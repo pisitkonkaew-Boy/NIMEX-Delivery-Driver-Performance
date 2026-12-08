@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var C = { navy: '#0a2a5e', navy2: '#16478f', gold: '#d4af37', good: '#1d57b8', goodL: '#8fb8ff', bad: '#d7000f', badL: '#ff8a90', ink: '#0a2a5e', mut: '#5a6987', line: '#e6ebf3', bg: '#f4f6fa', tintG: '#eef4fe', tintB: '#fef2f2', sub: '#c9d3e6' };
-  var GC = { A: ['#0a2a5e', '#d4af37'], B: ['#1d57b8', '#ffffff'], C: ['#dce8fb', '#0a2a5e'], D: ['#f6e7b8', '#5c4700'], F: ['#d7000f', '#ffffff'] };
+  var GC = { A: ['#0a2a5e', '#d4af37'], B: ['#1d57b8', '#ffffff'], C: ['#dce8fb', '#0a2a5e'], D: ['#f6e7b8', '#5c4700'], E: ['#f6d0c2', '#7a2e12'], F: ['#d7000f', '#ffffff'] };
   var ROWS = 31;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var cx = null;
@@ -29,7 +29,7 @@
     if (k.unit === 'baht') return ar + (a >= 1e6 ? (a / 1e6).toFixed(2) + ' ลบ.' : a.toLocaleString('en-US', { maximumFractionDigits: 0 }) + (short ? '' : ' บ.'));
     return ar + a.toLocaleString('en-US', { minimumFractionDigits: dd, maximumFractionDigits: dd });
   }
-  function better(k, d) { if (d == null || !isFinite(d) || d === 0) return 0; return (k.dir < 0 ? d < 0 : d > 0) ? 1 : -1; }
+  function better(k, d) { if (!k.dir || d == null || !isFinite(d) || d === 0) return 0; return (k.dir < 0 ? d < 0 : d > 0) ? 1 : -1; }
   function hasT(k) { return k.target !== '' && k.target != null && isFinite(+k.target); }
   function prep(o) {
     var k = o.kpi, q = Math.pow(10, decOf(k));
@@ -57,7 +57,7 @@
       T(W - 48 - 362, 66, P.th || '', 15, 500, C.sub) + T(W - 66, 71, fit(P.label || '', 26, 250, 700), 26, 700, C.gold, 'end');
     s += T(184, 136, fit(k.name + ' · ทุกสาขา', 42, W - 184 - 48, 700), 42, 700, '#fff');
     var crit = k.critTxt || (hasT(k) ? 'เกณฑ์ ' + (k.dir < 0 ? '≤ ' : '≥ ') + fmt(k, +k.target) : '');
-    s += T(184, 174, fit((k.dir < 0 ? 'ต่ำ = ดี' : 'สูง = ดี') + ' · เทียบทุกสาขา' + (crit ? ' · ' + crit : '') + (np > 1 ? ' · หน้า ' + (page + 1) + '/' + np : ''), 17, 640), 17, 400, C.sub);
+    s += T(184, 174, fit((!k.dir ? 'เรียงจากมากไปน้อย' : k.dir < 0 ? 'ต่ำ = ดี' : 'สูง = ดี') + ' · เทียบทุกสาขา' + (crit ? ' · ' + crit : '') + (np > 1 ? ' · หน้า ' + (page + 1) + '/' + np : ''), 17, 640), 17, 400, C.sub);
     s += T(W - 48, 174, fit(P.prev ? 'เทียบ ' + P.prev : 'ไม่มีช่วงก่อนหน้า', 17, 360), 17, 400, C.sub, 'end');
     /* การ์ด */
     var pass = rows.filter(function (r) { return r.st > 0; }).length, fail = rows.filter(function (r) { return r.st < 0; }).length,
@@ -74,7 +74,7 @@
         (cd[2] ? T(x + w - 18, y + 84, fit(cd[2], 15, 110, 600), 15, 600, cd[3], 'end') : '');
     });
     /* ดีที่สุด 5 / ควรดู 5 */
-    [[rows.slice(0, 5), 'ดีที่สุด 5 สาขา', C.gold, C.good], [rows.slice(Math.max(5, n - 5)).reverse(), 'ควรดูมากที่สุด 5 สาขา', C.bad, C.bad]].forEach(function (bx, j) {
+    [[rows.slice(0, 5), k.dir ? 'ดีที่สุด 5 สาขา' : 'มากที่สุด 5 สาขา', C.gold, C.good], [rows.slice(Math.max(5, n - 5)).reverse(), k.dir ? 'ควรดูมากที่สุด 5 สาขา' : 'น้อยที่สุด 5 สาขา', C.bad, k.dir ? C.bad : C.ink]].forEach(function (bx, j) {
       var x = 48 + j * 582, y = 368, w = 562, h = 290;
       s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="16" fill="#fff" stroke="' + C.line + '"/><rect x="' + x + '" y="' + y + '" width="' + w + '" height="5" rx="2" fill="' + bx[2] + '"/>' +
         '<circle cx="' + (x + 30) + '" cy="' + (y + 42) + '" r="6" fill="' + bx[3] + '"/>' + T(x + 46, y + 50, bx[1], 21, 700, C.ink);
@@ -97,8 +97,8 @@
         T(x + 14, y0 + 27, '#', 14, 600, C.gold) + T(x + 50, y0 + 27, 'สาขา', 14, 600, C.gold) + T(x + 320, y0 + 27, o.unitN || 'จำนวน', 14, 600, C.gold, 'end') +
         T(x + vx, y0 + 27, 'ผล', 14, 600, C.gold, 'end') + (mode ? T(x + 466, y0 + 27, mode === 'g' ? 'เกรด' : 'เกณฑ์', 14, 600, C.gold, 'middle') : '') + T(x + w - 12, y0 + 27, dh, 14, 600, C.gold, 'end');
       col.forEach(function (r, i) {
-        var gi = page * ROWS * 2 + j * per + i, top = gi < 5, bot = gi >= n - 5 && n > 10, yy = y0 + 40 + i * rh, ty = yy + 20, ac = top ? C.good : bot ? C.bad : C.ink;
-        if (top || bot) s += '<rect x="' + (x + 1) + '" y="' + yy + '" width="' + (w - 2) + '" height="' + rh + '" fill="' + (top ? C.tintG : C.tintB) + '"/><rect x="' + (x + 1) + '" y="' + yy + '" width="4" height="' + rh + '" fill="' + ac + '"/>';
+        var gi = page * ROWS * 2 + j * per + i, top = gi < 5, bot = gi >= n - 5 && n > 10, yy = y0 + 40 + i * rh, ty = yy + 20, ac = !k.dir ? C.ink : top ? C.good : bot ? C.bad : C.ink;
+        if (k.dir && (top || bot)) s += '<rect x="' + (x + 1) + '" y="' + yy + '" width="' + (w - 2) + '" height="' + rh + '" fill="' + (top ? C.tintG : C.tintB) + '"/><rect x="' + (x + 1) + '" y="' + yy + '" width="4" height="' + rh + '" fill="' + ac + '"/>';
         s += T(x + 14, ty, String(r.rank), 14, 700, ac) + T(x + 50, ty, fit(r.name, 15, 200, 600), 15, 600, C.ink) +
           T(x + 320, ty, r.n == null ? '' : Math.round(r.n).toLocaleString('en-US'), 14, 400, C.mut, 'end') + T(x + vx, ty, fmt(k, r.v), 15, 700, ac, 'end');
         if (mode === 'g' && r.g) { var gc = GC[r.g] || ['#8a96a8', '#fff']; s += '<rect x="' + (x + 452) + '" y="' + (yy + 5) + '" width="28" height="20" rx="6" fill="' + gc[0] + '"/>' + T(x + 466, yy + 19.5, r.g, 13, 700, gc[1], 'middle'); }
@@ -110,7 +110,7 @@
     });
     /* ท้าย */
     s += '<rect x="48" y="' + (H - 58) + '" width="' + (W - 96) + '" height="2" fill="' + C.gold + '"/>' +
-      T(48, H - 26, fit('NIMEX Express · ผลราย DC · ' + (P.label || '') + ' · ' + n + ' สาขา · เรียงจากดีไปควรดู · น้ำเงิน = ดีขึ้น แดง = แย่ลง' + (o.note ? ' · ' + o.note : ''), 14, 860), 14, 400, C.mut) +
+      T(48, H - 26, fit('NIMEX Express · ผลราย DC · ' + (P.label || '') + ' · ' + n + ' สาขา · ' + (k.dir ? 'เรียงจากดีไปควรดู' : 'เรียงจากมากไปน้อย') + ' · น้ำเงิน = ดีขึ้น แดง = แย่ลง' + (o.note ? ' · ' + o.note : ''), 14, 860), 14, 400, C.mut) +
       T(W - 48, H - 26, fit(o.sys || '', 14, 260, 600), 14, 600, C.ink, 'end');
     return { svg: s + '</svg>', W: W, H: H };
   }
@@ -129,5 +129,29 @@
     list.forEach(function (o) { var np = pages(o); for (var i = 0; i < np; i++) out.push({ name: (o.file || 'DC') + (np > 1 ? '_' + (i + 1) : ''), c: svg(Object.assign({}, o, { page: i })) }); });
     return out.reduce(function (ch, x) { return ch.then(function (acc) { return png(x.c, scale).then(function (b) { acc.push({ name: x.name + '.png', blob: b }); return acc; }); }); }, Promise.resolve([]));
   }
-  window.NXDC = { svg: svg, pages: pages, png: png, many: many, fmt: fmt, V: 1 };
+  /* กล่องปุ่มในหน้าแชร์/ส่งออก: NXDC.ui(ที่วาง, { kpis: [[key, ชื่อ]], build(keys) → [o], save(name, blob), stamp(), say(msg), where: 'after'|'append' }) */
+  function zipLib() { return window.JSZip ? Promise.resolve(window.JSZip) : new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = function () { res(window.JSZip); }; s.onerror = function () { rej(new Error('lib')); }; document.head.appendChild(s); }); }
+  function ui(host, cfg) {
+    if (!host) return null;
+    var old = document.getElementById('nxdc-box'); if (old) old.remove();
+    var d = document.createElement('div'); d.id = 'nxdc-box';
+    d.style.cssText = 'display:grid;gap:8px;border:1.5px solid #d4af37;border-radius:12px;padding:12px;margin-top:8px';
+    d.innerHTML = '<b>ผลราย DC · A4 แนวตั้ง</b><p class="say" style="margin:0">ทุกสาขาเรียงจากดีไปควรดู ตามตัวกรองบนหน้า · 1 หน้าต่อ 1 ตัวชี้วัด · น้ำเงิน = ดีขึ้น แดง = แย่ลง</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="nxdc-k" aria-label="ตัวชี้วัด" style="padding:8px;border:1px solid var(--line,#dbe3f0);border-radius:9px;background:var(--panel,#fff);color:var(--ink,#0b1f3f);min-width:220px">' +
+      (cfg.kpis.length > 1 ? '<option value="*">ทุกตัวชี้วัด (ZIP)</option>' : '') + cfg.kpis.map(function (k) { return '<option value="' + esc(k[0]) + '">' + esc(k[1]) + '</option>'; }).join('') +
+      '</select><button type="button" class="btn" id="nxdc-go">ผลราย DC (PNG)</button></div>';
+    if (cfg.where === 'append') host.appendChild(d); else host.after(d);
+    var say = cfg.say || function () {};
+    d.querySelector('#nxdc-go').onclick = function () {
+      var b = this, sel = d.querySelector('#nxdc-k').value, keys = sel === '*' ? cfg.kpis.map(function (k) { return k[0]; }) : [sel], st = cfg.stamp ? cfg.stamp() : 'NIMEX';
+      b.disabled = true; say('กำลังสร้างผลราย DC…');
+      Promise.resolve(document.fonts && document.fonts.ready).then(function () { return cfg.build(keys); }).then(function (L) { return many(L, 2); }).then(function (out) {
+        if (!out.length) throw new Error('empty');
+        if (out.length === 1) return cfg.save(st + '-' + out[0].name, out[0].blob);
+        return zipLib().then(function (Z) { var z = new Z(); out.forEach(function (f) { z.file(st + '-' + f.name, f.blob); }); return z.generateAsync({ type: 'blob' }); }).then(function (bl) { return cfg.save(st + '-DC-Pages.zip', bl); });
+      }).then(function () { say('สร้างผลราย DC แล้ว'); }).catch(function (e) { console.error(e); say(e && e.message === 'empty' ? 'ไม่มีข้อมูลราย DC ในช่วงที่เลือก' : 'สร้างผลราย DC ไม่สำเร็จ'); }).then(function () { b.disabled = false; });
+    };
+    return d;
+  }
+  window.NXDC = { svg: svg, pages: pages, png: png, many: many, ui: ui, fmt: fmt, V: 1 };
 })();
