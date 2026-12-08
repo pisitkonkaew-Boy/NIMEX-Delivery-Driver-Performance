@@ -428,6 +428,10 @@ async function whyOk(code){const q=whyRows().find(x=>x.r.code===code),msg=$('#w-
     $('#ov-root').innerHTML='';render()}catch(e){set('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}}
 const lev1=(a,b)=>{if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;const x=a.slice(i),y=b.slice(i);return x.slice(1)===y.slice(1)||x.slice(1)===y||x===y.slice(1)};
 /* ผู้ดูแลนำเข้าไฟล์ (คอลัมน์ รหัส + สาเหตุ = ลาออก): ตั้งวันสิ้นสุด = วันขึ้นขับล่าสุด + 1 · คนที่ไม่มีเที่ยวเลยแต่ชื่อใกล้เคียงชื่อในรายงาน (ต่าง 1 ตัวอักษร) จะแก้ชื่อที่ใช้จับคู่ให้ */
+/* วันที่ลาออกในไฟล์: คอลัมน์ "วันที่ลาออก" หรือเซลล์ใดๆ ในแถวที่เป็นวันที่ (รองรับ พ.ศ.) */
+function xlDate(v){let d=null;if(v instanceof Date&&!isNaN(v))d=v.toISOString().slice(0,10);else if(typeof v==='string'){const m=/^\s*(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\s*$/.exec(v);if(m){let y=+m[3];if(y>2400)y-=543;d=`${y}-${String(+m[2]).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`}}
+  return d&&/^20[2-9]\d-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))?d:''}
+function xlRowDate(row,hd){const ix=hd.indexOf('วันที่ลาออก');if(ix>0){const d=xlDate(row.getCell(ix).value);if(d)return d}let o='';row.eachCell(c=>{if(!o){const d=xlDate(c.value);if(d)o=d}});return o}
 async function whyImport(file){const msg=$('#xl-msg'),set=t=>{if(msg)msg.textContent=t};set('กำลังอ่านไฟล์…');
   try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const ws=wb.worksheets[0],hd=[];ws.getRow(1).eachCell((c,i)=>hd[i]=String(c.value||'').trim());
     const ci=hd.indexOf('รหัส'),cr=hd.indexOf('สาเหตุ');if(ci<1||cr<1){set('ไม่พบคอลัมน์ "รหัส" และ "สาเหตุ" ในแถวแรก');return}
@@ -437,10 +441,11 @@ async function whyImport(file){const msg=$('#xl-msg'),set=t=>{if(msg)msg.textCon
       let key=r.match||normKey(r.name);
       if(lastTrip(key)==null){const c=keys.filter(k=>lev1(k,key)&&lastTrip(k)!=null);if(c.length===1){r.match=c[0];fixed.push(`${r.name} → ${c[0]}`);key=c[0]}}
       if(spell&&why.indexOf('ลาออก')<0)return;
+      const fd=xlRowDate(row,hd);if(fd){r.end=fd;done.push(r.name);return}
       const li=lastTrip(key);if(li==null){none.push(r.name);return}
       r.end=isoI(li+1);done.push(r.name)});
     if(done.length||fixed.length)await NXS.put('adm:roster',{list:S.roster});
-    const out=(`ตั้งวันสิ้นสุดแล้ว ${done.length} คน (วันขึ้นขับล่าสุด + 1)`+(fixed.length?` · แก้ชื่อจับคู่ ${fixed.length}: ${fixed.join(', ')}`:'')+(none.length?` · ไม่มีเที่ยวเลย ข้าม ${none.length}: ${none.join(', ')}`:'')+(miss.length?` · ไม่พบรหัส ${miss.length}: ${miss.join(', ')}`:''));render();{const m2=$('#xl-msg');if(m2)m2.textContent=out}}
+    const out=(`ตั้งวันสิ้นสุดแล้ว ${done.length} คน (ใช้วันที่ในไฟล์ ถ้าไม่มีใช้วันขึ้นขับล่าสุด + 1)`+(fixed.length?` · แก้ชื่อจับคู่ ${fixed.length}: ${fixed.join(', ')}`:'')+(none.length?` · ไม่มีเที่ยวเลย ข้าม ${none.length}: ${none.join(', ')}`:'')+(miss.length?` · ไม่พบรหัส ${miss.length}: ${miss.join(', ')}`:''));render();{const m2=$('#xl-msg');if(m2)m2.textContent=out}}
   catch(e){console.error(e);set('นำเข้าไม่สำเร็จ ลองใหม่อีกครั้ง')}}
 function whyClearBox(){const [a,b]=whyPeriod();if(!S.wcA)S.wcA=isoI(a);if(!S.wcB)S.wcB=isoI(b);const n=whyClearList().length,arm=S.wcArm;
   return `<div class="tools" style="flex-wrap:wrap;gap:8px;align-items:center"><b>ล้างคำชี้แจง</b> <label>ตั้งแต่ <input type="date" id="wc-a" value="${S.wcA}"></label> <label>ถึง <input type="date" id="wc-b" value="${S.wcB}"></label> <span>${S.dc?'เฉพาะ DC '+esc(S.dc):'ทุก DC'} · พบ ${nf(n)} รายการ</span> <button class="btn" type="button" data-act="wclear" ${n?'':'disabled'}>${arm?'กดอีกครั้งเพื่อยืนยันล้าง '+nf(n)+' รายการ':'ล้างช่วงนี้'}</button>${arm?' <button class="btn" type="button" data-act="wclearx">ยกเลิก</button>':''}</div><div class="msg" style="font-size:12px">ล้างแล้วคนนั้นจะกลับมาเป็น "รอชี้แจง" ให้ DC กรอกใหม่ (เทียบจากวันเริ่มสัปดาห์/เดือนของคำชี้แจง) · วันลาออกที่ยืนยันไปแล้วและตั้งวันสิ้นสุดในรายชื่อแล้วจะไม่ถูกย้อนกลับ</div>`}
