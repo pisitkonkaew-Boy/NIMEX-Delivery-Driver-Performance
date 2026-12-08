@@ -469,8 +469,18 @@ function resignTable(rows){const cols=[{k:'n',label:'ชื่อ',l:1,get:x=>x.
    {k:'sd',label:'วันเริ่มงาน',l:1,get:x=>x.r.start||'',fmt:x=>esc(x.r.start||'–')},{k:'lt',label:'ขึ้นขับล่าสุด',get:x=>x.li==null?-1:x.li,fmt:x=>x.li==null?'—':`${domI(x.li)} ${TH[+isoI(x.li).slice(5,7)]}`},
    {k:'rs',label:'สาเหตุที่ชี้แจง',l:1,get:x=>x.it?x.it.reason:'',fmt:x=>x.it?esc(x.it.reason):'–'},{k:'dt',label:'รายละเอียด',l:1,get:x=>x.it?x.it.detail:'',fmt:x=>x.it?`<span style="white-space:normal;display:inline-block;min-width:200px">${esc(x.it.detail)}</span>`:'–'},
    {k:'by',label:'ผู้ชี้แจง',l:1,get:x=>x.it?x.it.by:'',fmt:x=>x.it?esc(x.it.by):'–'},{k:'at',label:'เวลาชี้แจง',l:1,get:x=>x.it?String(x.it.at||''):'',fmt:x=>x.it?esc(String(x.it.at||'').slice(0,16).replace('T',' ')):'–'},
-   {k:'st',label:'สถานะ',l:1,get:x=>x.st,fmt:x=>x.r.end?'<span class="tag bad">ลาออก</span>':'<span class="tag">รอผู้ดูแลยืนยัน</span>'},{k:'rd',label:'วันที่ลาออก',l:1,get:x=>x.rd,fmt:x=>esc(x.rd||'–')}];
+   {k:'st',label:'สถานะ',l:1,get:x=>x.st,fmt:x=>x.r.end?'<span class="tag bad">ลาออก</span>':'<span class="tag">รอผู้ดูแลยืนยัน</span>'},{k:'rd',label:'วันที่ลาออก',l:1,get:x=>x.rd,fmt:x=>esc(x.rd||'–')},{k:'cx',label:'',l:1,get:x=>'',fmt:x=>`<button class="btn warn" type="button" data-act="rcancel:${esc(x.r.code)}">ยกเลิกลาออก</button>`}];
   return table({id:'resign',cols,rows,rowKey:x=>x.r.code})}
+function sheetResignCancel(code){const r=S.roster.find(x=>x.code===code);if(!r)return;const q=resignRows().find(x=>x.r.code===code);
+  openSheet(`<h2>ยกเลิกผลลาออก</h2><div class="chips"><span class="chip">${esc(r.name)}</span><span class="chip">${esc(r.code)}</span><span class="chip">${esc(r.branch)}</span></div>
+  <div class="warnbox">วันที่ลาออกตอนนี้: <b>${esc((q&&q.rd)||r.end||'–')}</b><br>เมื่อยืนยัน: ลบวันสิ้นสุดออกจากรายชื่อ, ลบคำชี้แจงแบบ "ลาออก" ของคนนี้, คนนี้กลับเข้าไปนับในทุกหน้า (เบี้ยขยัน/ชี้แจง/ตาราง) และกลับมาอยู่ในหน้า DC ชี้แจงถ้าขาดขับ · เก็บประวัติการยกเลิกไว้ในรายชื่อ</div>
+  <div class="form" style="margin:8px 0"><label>เหตุผลที่ยกเลิก<input id="rc-why" maxlength="120" placeholder="เช่น กลับมาทำงานต่อ / ลงข้อมูลผิดคน"></label></div>
+  <div style="display:flex;gap:8px"><button class="btn" type="button" data-act="rcancelok:${esc(code)}">ยืนยันยกเลิกลาออก</button><button class="btn" type="button" data-act="close">ปิด</button></div><div class="msg" id="rc-msg"></div>`)}
+async function resignCancel(code){const r=S.roster.find(x=>x.code===code),m=$('#rc-msg'),set=t=>{if(m)m.textContent=t},why=(($('#rc-why')||{}).value||'').trim();if(!r)return;if(!why){const e=$('#rc-why');if(e){e.placeholder='ต้องใส่เหตุผลก่อนยืนยัน';e.style.borderColor='var(--bad)';e.focus()}return}
+  set('กำลังบันทึก…');try{const was=r.end||'';const q=resignRows().find(x=>x.r.code===code);
+    r.rcx=(r.rcx||[]).concat([{end:was||(q&&q.rd)||'',at:new Date().toISOString().slice(0,10),why}]);delete r.end;await NXS.put('adm:roster',{list:S.roster});
+    const j=await NXS.loadAdmin(),d=j['adm:why']||{items:{}};let n=0;Object.keys(d.items).forEach(id=>{const it=d.items[id];if(it&&it.code===code&&it.reason==='ลาออก'){delete d.items[id];n++}});if(n){await NXS.put('adm:why',d);window.__WHY=d.items}
+    $('#ov-root').innerHTML='';render()}catch(e){console.error(e);set('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}}
 async function resignExport(){const msg=$('#xl-msg'),set=t=>{if(msg)msg.textContent=t};set('กำลังสร้างไฟล์…');
   try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js')}catch(e){set('โหลดตัวสร้าง Excel ไม่สำเร็จ ลองใหม่อีกครั้ง');return}
   try{const wb=new window.ExcelJS.Workbook(),ws=wb.addWorksheet('ประวัติลาออก');ws.addRow(['รหัส','ชื่อ','DC','กลุ่ม','วันเริ่มงาน','สาเหตุที่ชี้แจง','รายละเอียด','ผู้ชี้แจง','เวลาชี้แจง','สถานะ','วันที่ลาออก']);
@@ -725,6 +735,8 @@ document.addEventListener('click',e=>{
   if(k==='dayaddsave'){const[c,dy]=v.split('|');const w=($('#da-why')||{}).value||'';if(!w.trim()){const e=$('#da-why');if(e){e.placeholder='ต้องใส่เหตุผลก่อนบันทึก';e.style.borderColor='var(--bad)';e.focus()}return}return dayAddApply(c,+dy,true,w.trim().slice(0,120))}
   if(k==='dayaddx'){const c=S.dayEd&&S.dayEd.code;S.dayEd=null;return c?sheetDilig(c):void 0}
   if(k==='dayaddrm'){const[c,dy]=v.split('|');return dayAddApply(c,+dy,false)}
+  if(k==='rcancel')return sheetResignCancel(v);
+  if(k==='rcancelok')return resignCancel(v);
   if(k==='wclear'){if(!S.wcArm){S.wcArm=true;return renderView()}return whyClear()}
   if(k==='wclearx'){S.wcArm=false;return renderView()}
   if(k==='whyok')return whyOk(v);
