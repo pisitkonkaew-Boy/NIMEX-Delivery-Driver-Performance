@@ -486,8 +486,8 @@ const MFULL=['','มกราคม','กุมภาพันธ์','มีน
 function driveRateData(){const m=diligMonth(),a=m.a,b=m.a+m.n-1,days=[];for(let k=0;k<m.n;k++)days.push({n:k+1,dow:DOWN[dowI(a+k)]});
   const groups=POS_CO().map(pos=>{const people=S.roster.filter(r=>r.pos===pos&&!endedBefore(r,a)&&!(r.start&&r.start>isoI(b))).sort((x,y)=>String(x.branch).localeCompare(String(y.branch),'th')||String(x.name).localeCompare(String(y.name),'th')).map(r=>{const d=diligFor(r);if(!d)return null;
       const dd=DATA.drv[r.match||normKey(r.name)],trip=new Set(dd?dd.r.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[0]-a+1):[]);credDays(r).forEach(i=>{if(i>=a&&i<=b)trip.add(i-a+1)});
-      const cells=d.kind.map((t,j)=>{const iso=isoI(a+j);if((r.start&&iso<r.start)||(r.end&&iso>r.end))return -1;if(trip.has(j+1))return 1;return t==='0'&&j+1<=d.dayLast?0:2});let have=d.have,need=d.need;
-      if(d.mpend){const SK=skipSet(r);have=0;need=0;for(let j=0;j<d.dayLast&&j<d.ND;j++){if(cells[j]===-1||dowI(a+j)===0||SK.has(isoI(a+j)))continue;need++;if(cells[j]===1)have++}}
+      const cells=d.kind.map((t,j)=>{const iso=isoI(a+j);if((r.start&&iso<r.start)||(r.end&&iso>r.end))return -1;if(trip.has(j+1))return 1;return t==='0'&&j+1<=d.dayLast?0:2});let have=cells.filter(v=>v===1).length,need=d.need;
+      if(d.mpend){const SK=skipSet(r);need=0;for(let j=0;j<d.dayLast&&j<d.ND;j++){if(cells[j]===-1||dowI(a+j)===0||SK.has(isoI(a+j)))continue;need++}}
       return{code:r.code,name:r.name,dc:r.branch,end:r.end||'',cells,have,need}}).filter(Boolean);return{name:pos,people}}).filter(g=>g.people.length);
   return{y:m.y,mo:m.m,title:`เที่ยววิ่งรายวัน — ${MFULL[m.m]} ${m.y+543} (1–${m.n} ${TH[m.m]} ${m.y})`,sub:`อัตราการขึ้นขับ รถบริษัท · ข้อมูลถึงวันที่ ${dataEndTxt()}`,days,groups}}
 function driveRateBuild(XL,D){const wb=new XL.Workbook(),ws=wb.addWorksheet('อัตราการขึ้นขับ '+MFULL[D.mo]+' '+(D.y+543)),ND=D.days.length,C0=4,cL=C0+ND-1,cH=cL+1,cN=cL+2,cP=cL+3;
