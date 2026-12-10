@@ -801,7 +801,7 @@ document.addEventListener('click',e=>{
   if(k==='commit')return commitFiles();
   if(k==='mdelq'){S.confirm='m'+v;return renderView()}
   if(k==='mdel')return delMonth(v);
-  if(['doxlsx','dopptx','dopng','doinfo','dopeople','dodcs','onepeople','onedc','docopy','docopytsv'].includes(k))return window.doExport(k);
+  if(['doxlsx','dopptx','dopng','doinfo','dopeople','dodcs','dodcpage','onepeople','onedc','docopy','docopytsv'].includes(k))return window.doExport(k);
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('gcard')){e.preventDefault();e.target.click()}if(e.key==='Escape')$('#ov-root').innerHTML=''});
 document.addEventListener('input',e=>{if(e.target.id==='dcq'){S.dcq=e.target.value;const st=e.target.selectionStart;redoDC();const n=document.getElementById('dcq');if(n){n.focus();try{n.setSelectionRange(st,st)}catch(x){}}return}
