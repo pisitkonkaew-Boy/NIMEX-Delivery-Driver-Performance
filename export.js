@@ -195,13 +195,13 @@ async function peopleZip(){await loadLib('jszip');const rows=A.rosterRows().filt
 
 /* ---------- อินโฟกราฟิก 16:9 : การ์ด KPI 5 ตัว + กราฟ 4 ด้าน ---------- */
 /* ผลราย DC (A4) · ใช้ผลราย DC เดิมของหน้า ไม่คำนวณใหม่ · ตัวกรองภาค/กลุ่มรถตามหน้า */
-function dcPageList(keys){const S=A.S,[a,b]=A.range(),pr=A.prevRange(),RK=r=>(!S.region||(A.DATA.dcs[r[1]]||{}).r===S.region)?1:null,T=A.kv(A.BYKEY(a,b,RK).get(1)||A.EMPTY(),'all'),P=pr?A.kv(A.BYKEY(pr[0],pr[1],RK).get(1)||A.EMPTY(),'all'):null;
+function dcPageList(keys){const S=A.S,[a,b]=A.range(),pr=A.prevRange(),RK=r=>(A.vg().includes(r[2])&&(!S.region||(A.DATA.dcs[r[1]]||{}).r===S.region))?1:null,T=A.kv(A.BYKEY(a,b,RK).get(1)||A.EMPTY(),'all'),P=pr?A.kv(A.BYKEY(pr[0],pr[1],RK).get(1)||A.EMPTY(),'all'):null;
   const rows=A.detailRows().filter(r=>!S.region||r.rg===S.region),pm=new Map();if(pr)A.withRange(pr,A.detailRows).forEach(r=>pm.set(r.i,r));
   const cnt=r=>S.veh==='op'?r.n1:S.veh==='co'?r.n0:r.n0+r.n1,th={day:'ประจำวัน',week:'ประจำสัปดาห์',month:'ประจำเดือน'}[S.mode]||'',sc=scopeText();
   return keys.map(k=>{const l=(A.KPIS.find(x=>x[0]===k)||[k,k])[1];return{file:'DC-'+k,sys:'Delivery Driver Performance',kpi:{name:l,dim:sc,unit:'%',dec:2,dir:LOWK(k)?-1:1,grade:v=>A.gradeOf(k,v)},period:{th,label:A.periodLabel(),prev:pr?A.prevName():''},
     total:{v:T[k],pv:P?P[k]:null},rows:rows.filter(r=>Number.isFinite(r.k[k])).map(r=>({name:r.dc.replace(/^\d+\s+/,''),v:r.k[k],n:cnt(r),pv:pm.has(r.i)?pm.get(r.i).k[k]:null})),unitN:'คนขับ',logo:LOGO,fontCss:fontCss()}})}
 function infographic169(){const W=1920,H=1080,head=120,foot=40,m=28,CO='#1d57b8',OP='#b8860b';
-  const[a,b]=A.range(),pr=A.prevRange(),RK=r=>(!A.S.region||(A.DATA.dcs[r[1]]||{}).r===A.S.region)?1:null,T=A.kv(A.BYKEY(a,b,RK).get(1)||A.EMPTY(),'all'),P=pr?A.kv(A.BYKEY(pr[0],pr[1],RK).get(1)||A.EMPTY(),'all'):null;
+  const[a,b]=A.range(),pr=A.prevRange(),RK=r=>(A.vg().includes(r[2])&&(!A.S.region||(A.DATA.dcs[r[1]]||{}).r===A.S.region))?1:null,T=A.kv(A.BYKEY(a,b,RK).get(1)||A.EMPTY(),'all'),P=pr?A.kv(A.BYKEY(pr[0],pr[1],RK).get(1)||A.EMPTY(),'all'):null;
   let o=sheetHead(W,head,'ig');
   /* KPI cards */
   const cw=(W-2*m-4*16)/5,ch=150,cy=head+m;
