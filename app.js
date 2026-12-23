@@ -625,6 +625,10 @@ function viewSettings(){
      <label>สาขา / DC<input id="a-dc" list="dl-dc" placeholder="เช่น 150 DC เชียงใหม่"></label><label>กลุ่มการจ้าง<select id="a-pos">${POS_ALL.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label>
      <label>วันเริ่มงาน<input id="a-start" type="date" value="${M.months.length?isoI(MI().a):''}"></label><label>ผูกกับชื่อในรายงาน<input id="a-match" placeholder="อัตโนมัติจากชื่อ"></label><button class="btn" id="a-add" type="button">เพิ่มรายชื่อ</button></div>
      <div class="msg" id="a-msg"></div><datalist id="dl-names">${Object.values(DATA.drv).map(v=>`<option value="${esc(v.n)}">`).join('')}</datalist><datalist id="dl-dc">${dcList().concat(DATA.dcs.map(d=>d.n)).filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<option value="${esc(v)}">`).join('')}</datalist></div>`;
+    h+=`<div class="card"><div class="sec-h"><h2>แก้รหัสพนักงานเป็นชุด</h2></div><p class="say">วางตารางจาก Excel (คอลัมน์แรก = รหัสเดิม, คอลัมน์สอง = รหัสจริง, ที่เหลือใส่หรือไม่ใส่ก็ได้) · ระบบจะจับคู่ด้วยรหัสเดิมและตรวจให้ก่อนบันทึก · คำชี้แจงเดิมของคนนั้นจะย้ายไปรหัสใหม่ให้ด้วย</p>
+     <textarea id="cf-txt" rows="6" style="width:100%;font:inherit" placeholder="NOCODE028&#9;260090&#9;นายชยพล กันยวง&#9;150 DC เชียงใหม่">${esc(S.cfTxt||'')}</textarea>
+     <div class="tools" style="margin-top:6px"><button class="btn alt" type="button" data-act="cfchk">ตรวจก่อน</button>${S.cf&&S.cf.ok.length?`<button class="btn" type="button" data-act="cfapply">ยืนยันเปลี่ยน ${S.cf.ok.length} รายการ</button>`:''}</div>
+     <div class="msg" id="cf-msg">${esc(S.cfMsg||'')}</div>${S.cf&&(S.cf.miss.length||S.cf.dup.length)?`<div class="note" style="text-align:left">${S.cf.miss.length?'ไม่พบรหัสเดิมในรายชื่อ: '+esc(S.cf.miss.join(', '))+'<br>':''}${S.cf.dup.length?'ข้าม (รหัสใหม่ซ้ำกับคนอื่นหรือซ้ำในรายการ): '+esc(S.cf.dup.join(', ')):''}</div>`:''}</div>`;
     h+=`<div class="card"><div class="sec-h"><h2>รายชื่อทั้งหมด (${nf(S.roster.length)} คน)</h2></div><div class="tools"><input type="search" id="rq" placeholder="ค้นหาชื่อ รหัส หรือ DC" value="${esc(S.rq||'')}"><select id="rpos"><option value="">ทุกกลุ่มการจ้าง</option>${POS_ALL.map(p=>`<option value="${esc(p)}"${S.rpos===p?' selected':''}>${esc(POS_SHORT(p))} (${S.roster.filter(r=>r.pos===p).length})</option>`).join('')}</select></div>
      <p class="note" style="text-align:left">"วันยกเว้น" ใช้กับเบี้ยขยันรายคน เช่น 2026-10-20,2026-10-21 (นับเป็นวันมา ไม่ถูกนับว่าขาด)</p>
      <div class="tw"><table class="t ed"><thead><tr><th class="pl l">ชื่อ</th><th class="pl l">รหัส</th><th class="pl l">สาขา / DC</th><th class="pl l">กลุ่มการจ้าง</th><th class="pl l">วันเริ่มงาน</th><th class="pl l">วันสุดท้าย</th><th class="pl l">วันยกเว้น</th><th class="pl l">ผูกชื่อรายงาน</th><th class="pl">เที่ยววิ่ง</th><th class="pl"></th></tr></thead><tbody>`+
@@ -773,6 +777,8 @@ document.addEventListener('click',e=>{
   if(k==='rcancel')return sheetResignCancel(v);
   if(k==='rcancelok')return resignCancel(v);
   if(k==='driveXl')return driveRateExport();
+  if(k==='cfchk')return cfCheck();
+  if(k==='cfapply')return cfApply();
   if(k==='nndc')return addNew(+v,'พนักงาน DC');
   if(k==='wclear'){if(!S.wcArm){S.wcArm=true;return renderView()}return whyClear()}
   if(k==='wclearx'){S.wcArm=false;return renderView()}
@@ -826,6 +832,14 @@ document.addEventListener('pointermove',showTip);document.addEventListener('poin
 const errMsg=e=>e&&e.message==='denied'?'รหัสผู้ดูแลไม่ถูกต้อง หรือหมดอายุ':e&&e.message==='busy'?'ระบบกำลังบันทึกอยู่ ลองใหม่อีกครั้ง':'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';
 let rosterTimer=null,saving=Promise.resolve();
 function note(t){S.msg=t;const m=$('#r-msg')||$('#a-msg');if(m)m.textContent=t}
+function cfPlan(txt){const ok=[],miss=[],dup=[],seen=new Set(),used=new Set(S.roster.map(r=>r.code));
+  String(txt||'').split(/\r?\n/).forEach(ln=>{const c=ln.split(/\t|,/).map(x=>x.trim());const o=c[0],n=c[1];if(!o||!n||o==='รหัส')return;const r=S.roster.find(x=>x.code===o);if(!r){miss.push(o);return}
+    if(o===n)return;if(used.has(n)||seen.has(n)){dup.push(o+'→'+n);return}seen.add(n);ok.push({r,o,n})});return{ok,miss,dup}}
+function cfCheck(){S.cfTxt=($('#cf-txt')||{}).value||'';S.cf=cfPlan(S.cfTxt);S.cfMsg=S.cf.ok.length?`พร้อมเปลี่ยน ${S.cf.ok.length} รายการ · ตรวจรายการแล้วกดยืนยัน`:'ไม่มีรายการที่เปลี่ยนได้';renderView()}
+async function cfApply(){const pl=S.cf;if(!pl||!pl.ok.length)return;S.cfMsg='กำลังบันทึก…';const m=$('#cf-msg');if(m)m.textContent=S.cfMsg;
+  try{const map=new Map(pl.ok.map(x=>[x.o,x.n]));pl.ok.forEach(x=>{x.r.code=x.n});try{await NXS.put('adm:roster',{list:S.roster})}catch(e){pl.ok.forEach(x=>{x.r.code=x.o});throw e}
+    let moved=0;try{const j=await NXS.loadAdmin(),d=j['adm:why']||{items:{}},ni={};Object.keys(d.items).forEach(id=>{const it=d.items[id];if(it&&map.has(it.code)){it.code=map.get(it.code);const rest=id.split('|').slice(1).join('|');ni[it.code+'|'+rest]=it;moved++}else ni[id]=it});if(moved){d.items=ni;await NXS.put('adm:why',d);window.__WHY=d.items}}catch(e){console.error(e);S.cfMsg='เปลี่ยนรหัสแล้ว แต่ย้ายคำชี้แจงเดิมไม่สำเร็จ'}
+    if(!/ไม่สำเร็จ/.test(S.cfMsg))S.cfMsg=`เปลี่ยนรหัสแล้ว ${pl.ok.length} รายการ`+(moved?` · ย้ายคำชี้แจง ${moved} รายการ`:'');S.cf=null;S.cfTxt='';render()}catch(e){console.error(e);S.cfMsg='บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง';renderView()}}
 function saveRoster(){clearTimeout(rosterTimer);rosterTimer=setTimeout(()=>{saving=saving.then(()=>NXS.put('adm:roster',{list:S.roster})).then(()=>note('บันทึกแล้ว')).catch(e=>note(errMsg(e)))},500)}
 function saveField(code,f,v){const r=S.roster.find(x=>x.code===code);if(!r)return;r[f]=f==='match'?normKey(v):v;note('กำลังบันทึก…');saveRoster()}
 function delMember(code){S.roster=S.roster.filter(r=>r.code!==code);S.confirm=null;S.msg='ลบ '+code+' แล้ว';saveRoster();renderView()}
