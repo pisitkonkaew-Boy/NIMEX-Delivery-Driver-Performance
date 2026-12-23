@@ -29,7 +29,7 @@ const PTS={A:4,B:3,C:2,D:1,F:0};
 const CFG0={monthN:{},probDays:119,asOf:'2026-10-31',rateWeek:300,rateMonth:1000,minDays:6,monthMode:'month',monthMiss:0,viewerPages:['main','detail'],drop:{minD:35,tiers:[15,20,25,30,35],minP:15,rateP:10,osAdd:10},
  grades:{bills:{A:96,B:95,C:94,D:93},billsC:{A:100,B:99,C:98,D:97},cost:{A:23,B:24,C:25,D:26},pick:{A:4,B:5,C:6,D:7},drive:{A:100,B:95,C:90,D:85}},
  weights:{bills:20,billsC:20,cost:20,pick:20,drive:20},overall:{A:3.5,B:2.5,C:1.5,D:0.5}};
-const S={view:'main',mode:'month',mi:M.months.length-1,wk:0,day:1,rk:'drive',veh:window.ADMIN?'all':'co',region:'',dc:'',q:'',sort:{},sel:null,roster:[],rosterReady:false,cfg:JSON.parse(JSON.stringify(CFG0)),canEdit:!!window.ADMIN,pos:'',prob:'',abn:false,setTab:'',msg:''};
+const S={view:'main',mode:'month',mi:M.months.length-1,wk:0,day:1,rk:'drive',veh:'co',region:'',dc:'',q:'',sort:{},sel:null,roster:[],rosterReady:false,cfg:JSON.parse(JSON.stringify(CFG0)),canEdit:!!window.ADMIN,pos:'',prob:'',abn:false,setTab:'',msg:''};
 function pal(){const s=getComputedStyle(document.documentElement),g=k=>s.getPropertyValue(k).trim();return{ink:g('--ink'),muted:g('--muted'),line:g('--line'),panel:g('--panel'),s:[g('--s1'),g('--s2'),g('--s3'),g('--s4'),g('--s5')],bad:g('--bad')}}
 const FF='font-family="Prompt,sans-serif"';
 function hbars({items,W=560,P,fmt,labelW=150,rh=30,max}){const H=items.length*rh+8,mx=max||Math.max(1e-9,...items.map(i=>i.v).filter(Number.isFinite)),ri=W-labelW-70,sc=v=>v/mx*ri;
@@ -94,7 +94,7 @@ const LOWK=k=>k==='cost'||k==='pick';
 function dl(k,cur,prev){if(!Number.isFinite(cur)||!Number.isFinite(prev))return '<span class="dl na" title="ไม่มีข้อมูลช่วงก่อนหน้า">—</span>';
   const d=Math.round((cur-prev)*100)/100;if(d===0)return '<span class="dl na">0.00</span>';const good=LOWK(k)?d<0:d>0;
   return `<span class="dl ${good?'up':'dn'}" title="เทียบ${prevName()}: ${good?'ดีขึ้น':'แย่ลง'}">${d>0?'▲':'▼'} ${d>0?'+':'−'}${Math.abs(d).toFixed(2)}</span>`}
-function periodLabel(){const m=MI(),[a,b]=range();if(S.mode==='week')return `สัปดาห์ที่ ${Math.min(S.wk,weeksOf(S.mi).length-1)+1} (${wkTxt(a,b)} ${TH[m.m]} ${m.y+543})`;if(S.mode==='day')return `วันที่ ${domI(a)} ${TH[m.m]} ${m.y+543} (${DOWN[dowI(a)]})`;return `ทั้งเดือน ${mLabel(m)} (1–${m.n})`}
+function periodLabel(){const m=MI(),[a,b]=range();if(S.mode==='week')return `สัปดาห์ที่ ${Math.min(S.wk,weeksOf(S.mi).length-1)+1} (${wkTxt(a,b)} ${TH[m.m]} ${m.y+543})`;if(S.mode==='day')return `วันที่ ${domI(a)} ${TH[m.m]} ${m.y+543} (${DOWN[dowI(a)]})`;const le=lastDataI(m.a),ld=Number.isFinite(le)?Math.min(m.n,Math.max(1,le-m.a+1)):m.n;return `ทั้งเดือน ${mLabel(m)} (1–${ld})`}
 /* ---------- aggregation: cost (06006) + delivery (026001) ---------- */
 const Z=n=>new Array(n).fill(0);
 const BYKEY=(a,b,kf)=>{const mp=new Map();const g=k=>{let o=mp.get(k);if(!o){o={C:Z(12),E:Z(NE)};mp.set(k,o)}return o};
@@ -189,7 +189,7 @@ function diligFor(r){
   if(mpend){need=FU.den;const so=wi.days.size-have,allow=FU.days.size-FU.den+(+cf.monthMiss||0);miss=Math.max(0,so-allow);full=false;monthly=0;can=need>0&&so<=allow;
     potMonthly=can?(+cf.rateMonth)*(cf.monthMode==='week'?wk.filter(w=>w.ok||(w.pend&&w.started&&w.can)).length:1):0}
   return{kind,trip,ND,wk,weekly,need,have:Math.min(have,Math.max(need,have)),miss,full,monthly,total:weekly+monthly,extra,hol:N,rest:wi.rest,whole:wi.whole,mpend,wpend:wk.some(w=>w.pend),potWeekly,potMonthly,pot:potWeekly+potMonthly,canMonth:can,dayLast,added,needNow:(()=>{let b=0;for(let k=0;k<4;k++){let a=false;for(let j=0;j<7;j++)if(wi.days.has(m.a+k*7+j)){a=true;break}if(a)b++}return Math.max(0,wi.days.size-b)})()}}
-function diligRows(){return S.roster.filter(r=>/รายวัน/.test(r.pos)).map(r=>({r,d:diligFor(r)}))}
+function diligRows(){return S.roster.filter(r=>/รายวัน/.test(r.pos)).map(r=>({r,d:diligFor(r)})).filter(x=>!(x.r.end&&!(x.d&&(x.d.total>0||x.d.pot>0))))}
 function passDilig(x){const r=x.r;if(S.dc&&r.branch!==S.dc)return false;return true}
 
 /* ---------- views ---------- */
