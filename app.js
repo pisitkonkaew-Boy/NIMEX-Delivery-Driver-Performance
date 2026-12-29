@@ -62,7 +62,10 @@ function pageHead(eb,h,say){return `<div class="page-h"><p class="eyebrow">${eb}
 /* ---------- calendar ---------- */
 const parseDates=t=>String(t||'').split(/[\s,;]+/).filter(Boolean);
 const ymKey=m=>m.y+'-'+String(m.m).padStart(2,'0');
-const holN=ym=>Math.max(0,Math.floor(+((S.cfg.monthN||{})[ym])||0));
+/* วันหยุดนักขัตที่ล็อกแน่นอน (หยุดทั้งหมด · ไม่คำนวณ ไม่นับเป็นวันทำการ) · จำนวนวันหยุดขั้นต่ำของเดือนที่ฝังไว้ (วันที่ไม่ล็อกยืดหยุ่นได้ตามเดิม ผ่านค่าในตั้งค่า) */
+const FIXH=new Set(['2026-12-31','2027-01-01','2027-01-02','2027-01-03']),HOL_DEF={'2026-12':2,'2027-01':3};
+const fixN=ym=>[...FIXH].filter(d=>d.slice(0,7)===ym).length;
+const holN=ym=>Math.max(HOL_DEF[ym]||0,Math.floor(+((S.cfg.monthN||{})[ym])||0));
 const isWorkI=()=>true;
 let __ld=null;
 /* วันสุดท้ายที่มีข้อมูลของแต่ละเดือน (ใช้ตัดวันทำการ ไม่นับวันที่ยังไม่มีข้อมูล) */
@@ -77,7 +80,9 @@ function wdInfo(a,b,rr,nc){const mo=M.months.find(m=>a>=m.a&&a<m.a+m.n);if(!mo)r
   const whole=a<=mo.a&&hi>=mo.a+mo.n-1&&days.has(mo.a)&&days.has(mo.a+mo.n-1);
   /* วันที่ 29+ ที่ตรงกับวันอาทิตย์ (อาทิตย์ที่ 5 ของเดือน) นับเป็นวันหยุดอีก 1 วัน เมื่อดูทั้งเดือน */
   if(whole){for(let i=mo.a+28;i<mo.a+mo.n;i++)if(days.has(i)&&dowI(i)===0){rest++;break}}
-  return{den:Math.max(0,days.size-rest-(whole?holN(ymKey(mo)):0)),days,mo,rest,whole}}
+  /* วันหยุดที่ล็อก: ตัดออกจากวันทำการ (ไม่คำนวณ) · ส่วนวันหยุดที่เหลือในจำนวนรวมของเดือนยังหักตามเดิม */
+  const ym=ymKey(mo);[...days].forEach(i=>{if(FIXH.has(isoI(i)))days.delete(i)});
+  return{den:Math.max(0,days.size-rest-(whole?Math.max(0,holN(ym)-fixN(ym)):0)),days,mo,rest,whole}}
 function workDays(a,b){return wdInfo(a,b,null).den}
 const MI=()=>M.months[S.mi];
 function weeksOf(mi){const m=M.months[mi],out=[];let s=m.a;while(s<m.a+m.n){let e=s;while(e<m.a+m.n-1&&dowI(e)!==0)e++;out.push([s,e]);s=e+1}return out}
