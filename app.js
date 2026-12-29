@@ -63,7 +63,7 @@ function pageHead(eb,h,say){return `<div class="page-h"><p class="eyebrow">${eb}
 const parseDates=t=>String(t||'').split(/[\s,;]+/).filter(Boolean);
 const ymKey=m=>m.y+'-'+String(m.m).padStart(2,'0');
 /* วันหยุดนักขัตที่ล็อกแน่นอน (หยุดทั้งหมด · ไม่คำนวณ ไม่นับเป็นวันทำการ) · จำนวนวันหยุดขั้นต่ำของเดือนที่ฝังไว้ (วันที่ไม่ล็อกยืดหยุ่นได้ตามเดิม ผ่านค่าในตั้งค่า) */
-const FIXH=new Set(['2026-12-31','2027-01-01','2027-01-02','2027-01-03']),HOL_DEF={'2026-12':2,'2027-01':3};
+const FIXH=new Set(['2026-12-31','2027-01-01','2027-01-02']),HOL_DEF={'2026-12':2,'2027-01':2};
 const fixN=ym=>[...FIXH].filter(d=>d.slice(0,7)===ym).length;
 const holN=ym=>Math.max(HOL_DEF[ym]||0,Math.floor(+((S.cfg.monthN||{})[ym])||0));
 const isWorkI=()=>true;
