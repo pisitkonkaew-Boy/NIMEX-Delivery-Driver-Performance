@@ -62,7 +62,11 @@ function pageHead(eb,h,say){return `<div class="page-h"><p class="eyebrow">${eb}
 /* ---------- calendar ---------- */
 const parseDates=t=>String(t||'').split(/[\s,;]+/).filter(Boolean);
 const ymKey=m=>m.y+'-'+String(m.m).padStart(2,'0');
+const wkOff=m=>(typeof WK_OFF!=='undefined'&&WK_OFF[ymKey(m)])||0;
+const wkList=m=>{const o=wkOff(m);return [0,1,2,3].map(i=>`${o+i*7+1}–${o+i*7+7}`).join(', ')};
 /* วันหยุดนักขัตที่ล็อกแน่นอน (หยุดทั้งหมด · ไม่คำนวณ ไม่นับเป็นวันทำการ) · จำนวนวันหยุดขั้นต่ำของเดือนที่ฝังไว้ (วันที่ไม่ล็อกยืดหยุ่นได้ตามเดิม ผ่านค่าในตั้งค่า) */
+/* เดือนที่สัปดาห์แรกไม่เริ่มวันที่ 1 (ม.ค. 2570: 1–2 หยุดนักขัต เริ่มนับสัปดาห์แรก 3–9) · ค่า = จำนวนวันที่เลื่อน */
+const WK_OFF={'2027-01':2};
 const FIXH=new Set(['2026-12-31','2027-01-01','2027-01-02']),HOL_DEF={'2026-12':2,'2027-01':2};
 const fixN=ym=>[...FIXH].filter(d=>d.slice(0,7)===ym).length;
 const holN=ym=>Math.max(HOL_DEF[ym]||0,Math.floor(+((S.cfg.monthN||{})[ym])||0));
@@ -76,10 +80,10 @@ function lastDataI(i){if(!__ld||__ld.src!==DATA.H||__ld.n!==DATA.H.length){const
 function wdInfo(a,b,rr,nc){const mo=M.months.find(m=>a>=m.a&&a<m.a+m.n);if(!mo)return{den:0,days:new Set()};
   const hi=nc?b:Math.min(b,lastDataI(a)),days=new Set(),SK=rr?skipSet(rr):null;
   for(let i=a;i<=hi;i++){const iso=isoI(i);if(rr&&((rr.start&&iso<rr.start)||(rr.end&&iso>rr.end)||SK.has(iso)))continue;days.add(i)}
-  let rest=0;for(let k=0;k<4;k++){let ok=true;for(let j=0;j<7;j++)if(!days.has(mo.a+k*7+j)){ok=false;break}if(ok)rest++}
+  let rest=0;const OFF=wkOff(mo);for(let k=0;k<4;k++){let ok=true;for(let j=0;j<7;j++)if(!days.has(mo.a+OFF+k*7+j)){ok=false;break}if(ok)rest++}
   const whole=a<=mo.a&&hi>=mo.a+mo.n-1&&days.has(mo.a)&&days.has(mo.a+mo.n-1);
   /* วันที่ 29+ ที่ตรงกับวันอาทิตย์ (อาทิตย์ที่ 5 ของเดือน) นับเป็นวันหยุดอีก 1 วัน เมื่อดูทั้งเดือน */
-  if(whole){for(let i=mo.a+28;i<mo.a+mo.n;i++)if(days.has(i)&&dowI(i)===0){rest++;break}}
+  if(whole){for(let i=mo.a+28+OFF;i<mo.a+mo.n;i++)if(days.has(i)&&dowI(i)===0){rest++;break}}
   /* วันหยุดที่ล็อก: ตัดออกจากวันทำการ (ไม่คำนวณ) · ส่วนวันหยุดที่เหลือในจำนวนรวมของเดือนยังหักตามเดิม */
   const ym=ymKey(mo);[...days].forEach(i=>{if(FIXH.has(isoI(i)))days.delete(i)});
   return{den:Math.max(0,days.size-rest-(whole?Math.max(0,holN(ym)-fixN(ym)):0)),days,mo,rest,whole}}
@@ -183,19 +187,20 @@ function diligFor(r){
   /* รอบ/เดือนที่ข้อมูลยังไม่ครบ = "กำลังนับ" (ไม่นับเป็นขาด) แสดงโอกาสที่จะได้ถ้าที่เหลือขึ้นขับตามเกณฑ์ */
   const dayLast=lastDataI(m.a)-m.a+1,FU=wdInfo(m.a,m.a+ND-1,r,true);
   const MIN=+cf.minDays||6,wk=[];let weekly=0,potWeekly=0,lenUsed=!(N>0);
-  for(let n=1;n<=4;n++){let c=0,len=0;for(let d=(n-1)*7+1;d<=n*7;d++)if(kind[d-1]==='1')c++;
-    if(dayLast<n*7){const started=dayLast>=(n-1)*7+1;let rem=0;for(let d=Math.max(dayLast+1,(n-1)*7+1);d<=n*7;d++)if(FU.days.has(m.a+d-1))rem++;
+  const OFF=wkOff(m);
+  for(let n=1;n<=4;n++){let c=0,len=0;const ws=OFF+(n-1)*7+1,we=OFF+n*7;for(let d=ws;d<=we;d++)if(kind[d-1]==='1')c++;
+    if(dayLast<we){const started=dayLast>=ws;let rem=0;for(let d=Math.max(dayLast+1,ws);d<=we;d++)if(FU.days.has(m.a+d-1))rem++;
       const can=FU.days.size>0&&c+rem>=MIN;if(can&&started)potWeekly+=+cf.rateWeek;else if(can&&!started)potWeekly+=0;
       wk.push({n:c,pay:0,ok:false,req:MIN,len:0,pend:1,started,can,rem,pot:can&&started?+cf.rateWeek:0});continue}
     let req=MIN,ok=c>=req;if(!ok&&!lenUsed&&c>=Math.max(1,MIN-N)){ok=true;lenUsed=true;len=1;req=Math.max(1,MIN-N)}
     wk.push({n:c,pay:ok?+cf.rateWeek:0,ok,req,len});if(ok)weekly+=+cf.rateWeek}
-  let have=0,extra=0;kind.forEach((k,j)=>{if(k==='1'){have++;if(j>=28)extra++}});
+  let have=0,extra=0;kind.forEach((k,j)=>{if(k==='1'){have++;if(j>=28+OFF)extra++}});
   const mpend=dayLast<ND;let need=wi.den,miss=Math.max(0,need-have),full=need>0&&need-have<=(+cf.monthMiss||0),mult=cf.monthMode==='week'?wk.filter(w=>w.ok).length:1,monthly=full?(+cf.rateMonth)*mult:0,potMonthly=0,can=false;
   if(mpend){need=FU.den;const so=wi.days.size-have,allow=FU.days.size-FU.den+(+cf.monthMiss||0);miss=Math.max(0,so-allow);full=false;monthly=0;can=need>0&&so<=allow;
     potMonthly=can?(+cf.rateMonth)*(cf.monthMode==='week'?wk.filter(w=>w.ok||(w.pend&&w.started&&w.can)).length:1):0}
   /* สิทธิ์ลดเกณฑ์นักขัต ใช้ได้ต่อเมื่อทั้งเดือนไม่หยุดเกินเงื่อนไข · ถ้าสิ้นเดือนหยุดเกิน คำนวณใหม่: สัปดาห์ที่ใช้สิทธิ์ต้องมาตามเกณฑ์เต็ม (ไม่ครบ = ไม่ได้ 300) และไม่ได้เบี้ยรายเดือนด้วย */
   if(!mpend&&!full)wk.forEach(w=>{if(w.len){weekly-=w.pay;w.pay=0;w.ok=false;w.len=0;w.rev=1;w.req=MIN}});
-  return{kind,trip,ND,wk,weekly,need,have:Math.min(have,Math.max(need,have)),miss,full,monthly,total:weekly+monthly,extra,hol:N,rest:wi.rest,whole:wi.whole,mpend,wpend:wk.some(w=>w.pend),potWeekly,potMonthly,pot:potWeekly+potMonthly,canMonth:can,dayLast,added,needNow:(()=>{let b=0;for(let k=0;k<4;k++){let a=false;for(let j=0;j<7;j++)if(wi.days.has(m.a+k*7+j)){a=true;break}if(a)b++}return Math.max(0,wi.days.size-b)})()}}
+  return{kind,trip,ND,wk,weekly,need,have:Math.min(have,Math.max(need,have)),miss,full,monthly,total:weekly+monthly,extra,hol:N,rest:wi.rest,whole:wi.whole,mpend,wpend:wk.some(w=>w.pend),potWeekly,potMonthly,pot:potWeekly+potMonthly,canMonth:can,dayLast,added,needNow:(()=>{let b=0;for(let k=0;k<4;k++){let a=false;for(let j=0;j<7;j++)if(wi.days.has(m.a+OFF+k*7+j)){a=true;break}if(a)b++}return Math.max(0,wi.days.size-b)})()}}
 function diligRows(){return S.roster.filter(r=>/รายวัน/.test(r.pos)).map(r=>({r,d:diligFor(r)})).filter(x=>!(x.r.end&&!(x.d&&(x.d.total>0||x.d.pot>0))))}
 function passDilig(x){const r=x.r;if(S.dc&&r.branch!==S.dc)return false;return true}
 
@@ -540,7 +545,7 @@ async function whyExport(){const msg=$('#xl-msg'),set=t=>{if(msg)msg.textContent
     const buf=await wb.xlsx.writeBuffer();await saveFile(`NIMEX-DC-Explain-${isoI(whyRows().length?whyRows()[0].a:MI().a)}.xlsx`,new Blob([buf]));set('ดาวน์โหลดไฟล์แล้ว')}catch(e){console.error(e);set('สร้างไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง')}}
 /* diligence page */
 function viewDilig(){if(noPriv())return noPriv();const m=diligMonth();
-  let h=pageHead('NIM Express · SEAL Gold Chain','สรุปเบี้ยขยัน',`เฉพาะพนักงานขับรถประจำสาขา (รายวัน) · ${esc(mLabel(m))} · สัปดาห์นับตามวันที่ (1–7, 8–14, 15–21, 22–28) จ่ายไม่เกิน 4 สัปดาห์ · วันที่ 29 ขึ้นไปไม่คิดสัปดาห์ แต่มีผลต่อเบี้ยรายเดือน`);
+  let h=pageHead('NIM Express · SEAL Gold Chain','สรุปเบี้ยขยัน',`เฉพาะพนักงานขับรถประจำสาขา (รายวัน) · ${esc(mLabel(m))} · สัปดาห์นับตามวันที่ (${wkList(m)}) จ่ายไม่เกิน 4 สัปดาห์ · วันที่ ${29+wkOff(m)} ขึ้นไปไม่คิดสัปดาห์ แต่มีผลต่อเบี้ยรายเดือน`);
   if(!S.rosterReady)return h+'<div class="card empty">กำลังโหลดรายชื่อ…</div>';
   const rows=diligRows().filter(x=>x.d&&passDilig(x));
   if(!rows.length)return h+`<div class="card empty">ยังไม่มีพนักงานรายวันในรายชื่อ · เพิ่มได้ที่ "ตั้งค่า"</div>`;
@@ -550,7 +555,7 @@ function viewDilig(){if(noPriv())return noPriv();const m=diligMonth();
    kpi({l:'ยอดเบี้ยขยันรวม (บาท)',v:nf(tot),d:`สัปดาห์ + เดือน`+(sum(d=>d.pot)>0?` · กำลังนับ มีโอกาสอีก ${nf(sum(d=>d.pot))}`:'')})+
    kpi({l:'เบี้ยรายสัปดาห์ (บาท)',v:nf(wkT),d:`${nf(sum(d=>d.wk.filter(w=>w.pay>0).length))} ครั้ง × ${nf(+S.cfg.rateWeek)} บาท`})+
    kpi({l:'เบี้ยรายเดือน (บาท)',v:nf(moT),d:`${nf(cnt(d=>d.monthly))} คน × ${nf(+S.cfg.rateMonth)} บาท`})+`</div>`;
-  if(window.ADMIN)h+=`<div class="warnbox">มาวันไหนก็ได้ · สัปดาห์ (1–7, 8–14, 15–21, 22–28) ต้องขึ้นขับ ${nf(+S.cfg.minDays)} จาก 7 วัน${N?` · เดือนนี้มีนักขัต ${N} วัน ลดเกณฑ์ได้ 1 สัปดาห์ (เหลือ ${Math.max(1,(+S.cfg.minDays||6)-N)} จาก 7)`:''} · วันทำการรายเดือน = จำนวนวัน − หยุดปกติสัปดาห์ละ 1 วัน${N?' − นักขัต '+N+' วัน':''} · เบี้ยรายเดือนขาดได้ไม่เกิน ${nf(+S.cfg.monthMiss||0)} วัน · แก้ได้ที่ "ตั้งค่า → เงื่อนไขและเกณฑ์"</div>`;
+  if(window.ADMIN)h+=`<div class="warnbox">มาวันไหนก็ได้ · สัปดาห์ (${wkList(m)}) ต้องขึ้นขับ ${nf(+S.cfg.minDays)} จาก 7 วัน${N?` · เดือนนี้มีนักขัต ${N} วัน ลดเกณฑ์ได้ 1 สัปดาห์ (เหลือ ${Math.max(1,(+S.cfg.minDays||6)-N)} จาก 7)`:''} · วันทำการรายเดือน = จำนวนวัน − หยุดปกติสัปดาห์ละ 1 วัน${N?' − นักขัต '+N+' วัน':''} · เบี้ยรายเดือนขาดได้ไม่เกิน ${nf(+S.cfg.monthMiss||0)} วัน · แก้ได้ที่ "ตั้งค่า → เงื่อนไขและเกณฑ์"</div>`;
   h+=`<div class="grid2"><div class="card"><h2>ผู้ได้เบี้ยรายสัปดาห์</h2><div class="note">จำนวนคนที่ได้ ${nf(+S.cfg.rateWeek)} บาท ในแต่ละสัปดาห์</div><div class="chart" id="ch-wk"></div></div><div class="card"><h2>สัดส่วนยอดจ่าย</h2><div class="note">บาท · รายสัปดาห์ เทียบ รายเดือน</div><div class="chart" id="ch-split" style="max-width:300px;margin-inline:auto"></div><div class="legend" id="lg-split"></div></div></div>`;
   h+=`<div class="card"><div class="sec-h"><h2>รายบุคคล</h2><button class="btn" type="button" id="xl-go">ส่งออก Excel (${nf(rows.length)} คน)</button></div><div class="msg" id="xl-msg"></div><div class="tools"><input type="search" id="q" placeholder="ค้นหาชื่อ รหัส หรือ DC" value="${esc(S.q)}" aria-label="ค้นหา"></div><div id="z-table"></div></div>`;
   return h}
@@ -564,7 +569,7 @@ function diligTable(){const rows=diligRows().filter(x=>x.d&&passDilig(x)).filter
    {k:'tot',label:'รวม (บาท)',get:x=>x.d.total,fmt:x=>`<b>${nf(x.d.total)}</b>${x.d.pot>0?` <small style="color:var(--muted)">+ โอกาส ${nf(x.d.pot)}</small>`:''}`},{k:'miss',label:'ขาด (วัน)',get:x=>x.d.miss,fmt:x=>x.d.miss>0?`<span class="badt">${x.d.miss}</span>`:'0'});
   return table({id:'dilig',cols,rows,rowKey:x=>x.r.code,foot:rs=>{if(!rs.length)return'';const sm=f=>rs.reduce((s,x)=>s+f(x),0);return `<tr class="sum"><td>รวม ${nf(rs.length)} คน</td><td></td><td></td><td></td><td></td><td></td>`+[0,1,2,3].map(i=>`<td>${nf(sm(x=>x.d.wk[i].pay))}</td>`).join('')+`<td>${nf(sm(x=>x.d.monthly))}</td><td>${nf(sm(x=>x.d.total))}</td><td></td></tr>`}})}
 function diligCharts(){const P=pal(),ok=diligRows().filter(x=>x.d&&passDilig(x));
-  const items=[0,1,2,3].map(i=>({l:'สัปดาห์ '+(i+1),l2:`${i*7+1}–${(i+1)*7}`,v:ok.filter(x=>x.d.wk[i].pay>0).length,tip:`สัปดาห์ ${i+1} (${i*7+1}–${(i+1)*7})\nได้เบี้ย ${ok.filter(x=>x.d.wk[i].pay>0).length} จาก ${ok.length} คน`}));
+  const items=[0,1,2,3].map(i=>({l:'สัปดาห์ '+(i+1),l2:`${wkOff(diligMonth())+i*7+1}–${wkOff(diligMonth())+(i+1)*7}`,v:ok.filter(x=>x.d.wk[i].pay>0).length,tip:`สัปดาห์ ${i+1} (${wkOff(diligMonth())+i*7+1}–${wkOff(diligMonth())+(i+1)*7})\nได้เบี้ย ${ok.filter(x=>x.d.wk[i].pay>0).length} จาก ${ok.length} คน`}));
   $('#ch-wk').innerHTML=vbars({items,P,fmt:v=>nf(v),color:P.s[0]});
   const w=ok.reduce((s,x)=>s+x.d.weekly,0),m=ok.reduce((s,x)=>s+x.d.monthly,0),parts=[{l:'รายสัปดาห์',v:w,c:P.s[0]},{l:'รายเดือน',v:m,c:P.s[1]}];
   $('#ch-split').innerHTML=donut({parts,center:nf(w+m),sub:'บาท',P,unit:'บาท'});
@@ -586,8 +591,8 @@ function sheetDilig(code){const r=S.roster.find(x=>x.code===code);if(!r)return;c
   h+=`<div class="stats"><div class="stat"><b>${nf(d.total)}</b><span>เบี้ยขยัน (บาท)${d.pot>0?' · มีโอกาสอีก '+nf(d.pot):''}</span></div><div class="stat"><b>${nf(d.weekly)} + ${nf(d.monthly)}</b><span>สัปดาห์ + เดือน</span></div><div class="stat"><b>${d.have}/${d.mpend?d.needNow:d.need}</b><span>ขึ้นขับ / วันที่ต้องมา${d.mpend?' (ถึงวันนี้ · ไม่รวมวันหยุด)':''}</span></div><div class="stat"><b>${d.miss}</b><span>ขาด (วัน)</span></div></div>`;
   h+=`<div class="tw"><table class="heat"><thead><tr><th></th>${Array.from({length:ND},(_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody><tr><td>เที่ยววิ่ง</td>${cells()}</tr></tbody></table></div><div class="legend"><span><i style="background:var(--s1)"></i>ขึ้นขับ</span><span><i style="background:var(--bad)"></i>ไม่ขึ้นขับ</span>${window.ADMIN?'<span><i class="add" style="background:var(--s1);outline:2px dashed var(--gold);outline-offset:-2px"></i>เพิ่มวันขึ้นขับ (เห็นเฉพาะผู้ดูแล)</span>':''}</div>`+(window.ADMIN?dayAddBox(r,d,m):'');
   h+=`<div class="tw"><table class="t"><thead><tr><th class="pl l">รอบ</th><th class="pl">วันที่นับได้</th><th class="pl">เบี้ย (บาท)</th></tr></thead><tbody>`+
-   [0,1,2,3].map(i=>`<tr><td class="l">สัปดาห์ ${i+1} (${i*7+1}–${(i+1)*7} ${TH[m.m]})</td><td>${d.wk[i].n} / ${d.wk[i].req}${d.wk[i].len?' <small>(ลดเกณฑ์นักขัต)</small>':d.wk[i].rev?' <small>(ไม่ได้ลดเกณฑ์ · เดือนนี้หยุดเกินเงื่อนไข)</small>':''}</td><td>${d.wk[i].pend?(d.wk[i].started?pendTag+' <small>'+(d.wk[i].can?'มีโอกาสได้ '+nf(+S.cfg.rateWeek):'ไม่ทันเกณฑ์')+'</small>':'<small>ยังไม่ถึง</small>'):nf(d.wk[i].pay)}</td></tr>`).join('')+
-   `<tr class="sum"><td class="l">รายเดือน (รวมวันที่ 29–${ND})</td><td>${d.have}/${d.mpend?d.needNow:d.need} (ขาดได้ ${+S.cfg.monthMiss||0})</td><td>${d.mpend?pendTag+' <small>'+(d.canMonth?'มีโอกาสได้ '+nf(d.potMonthly):'ไม่ทันเกณฑ์')+'</small>':nf(d.monthly)}</td></tr></tbody></table></div>`;
+   [0,1,2,3].map(i=>`<tr><td class="l">สัปดาห์ ${i+1} (${wkOff(m)+i*7+1}–${wkOff(m)+(i+1)*7} ${TH[m.m]})</td><td>${d.wk[i].n} / ${d.wk[i].req}${d.wk[i].len?' <small>(ลดเกณฑ์นักขัต)</small>':d.wk[i].rev?' <small>(ไม่ได้ลดเกณฑ์ · เดือนนี้หยุดเกินเงื่อนไข)</small>':''}</td><td>${d.wk[i].pend?(d.wk[i].started?pendTag+' <small>'+(d.wk[i].can?'มีโอกาสได้ '+nf(+S.cfg.rateWeek):'ไม่ทันเกณฑ์')+'</small>':'<small>ยังไม่ถึง</small>'):nf(d.wk[i].pay)}</td></tr>`).join('')+
+   `<tr class="sum"><td class="l">รายเดือน (รวมวันที่ ${29+wkOff(m)}–${ND})</td><td>${d.have}/${d.mpend?d.needNow:d.need} (ขาดได้ ${+S.cfg.monthMiss||0})</td><td>${d.mpend?pendTag+' <small>'+(d.canMonth?'มีโอกาสได้ '+nf(d.potMonthly):'ไม่ทันเกณฑ์')+'</small>':nf(d.monthly)}</td></tr></tbody></table></div>`;
   openSheet(h)}
 /* ---------- Excel for HR (ExcelJS loaded on demand) ---------- */
 function loadScript(src){return new Promise((res,rej)=>{if(window.ExcelJS)return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})}
