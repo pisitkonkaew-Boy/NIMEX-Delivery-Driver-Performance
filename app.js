@@ -81,7 +81,8 @@ function wdInfo(a,b,rr,nc){const mo=M.months.find(m=>a>=m.a&&a<m.a+m.n);if(!mo)r
   const hi=nc?b:Math.min(b,lastDataI(a)),days=new Set(),SK=rr?skipSet(rr):null;
   for(let i=a;i<=hi;i++){const iso=isoI(i);if(rr&&((rr.start&&iso<rr.start)||(rr.end&&iso>rr.end)||SK.has(iso)))continue;days.add(i)}
   let rest=0;const OFF=wkOff(mo);for(let k=0;k<4;k++){let ok=true;for(let j=0;j<7;j++)if(!days.has(mo.a+OFF+k*7+j)){ok=false;break}if(ok)rest++}
-  const whole=a<=mo.a&&hi>=mo.a+mo.n-1&&days.has(mo.a)&&days.has(mo.a+mo.n-1);
+  let lastW=mo.a+mo.n-1;while(lastW>mo.a&&FIXH.has(isoI(lastW)))lastW--;/* วันหยุดล็อกท้ายเดือน (เช่น 31 ธ.ค.) ไม่ต้องรอข้อมูล */
+  const whole=a<=mo.a&&hi>=lastW&&days.has(mo.a)&&days.has(lastW);
   /* วันที่ 29+ ที่ตรงกับวันอาทิตย์ (อาทิตย์ที่ 5 ของเดือน) นับเป็นวันหยุดอีก 1 วัน เมื่อดูทั้งเดือน */
   if(whole){for(let i=mo.a+28+OFF;i<mo.a+mo.n;i++)if(days.has(i)&&dowI(i)===0){rest++;break}}
   /* วันหยุดที่ล็อก: ตัดออกจากวันทำการ (ไม่คำนวณ) · ส่วนวันหยุดที่เหลือในจำนวนรวมของเดือนยังหักตามเดิม */
@@ -195,7 +196,8 @@ function diligFor(r){
     let req=MIN,ok=c>=req;if(!ok&&!lenUsed&&c>=Math.max(1,MIN-N)){ok=true;lenUsed=true;len=1;req=Math.max(1,MIN-N)}
     wk.push({n:c,pay:ok?+cf.rateWeek:0,ok,req,len});if(ok)weekly+=+cf.rateWeek}
   let have=0,extra=0;kind.forEach((k,j)=>{if(k==='1'){have++;if(j>=28+OFF)extra++}});
-  const mpend=dayLast<ND;let need=wi.den,miss=Math.max(0,need-have),full=need>0&&need-have<=(+cf.monthMiss||0),mult=cf.monthMode==='week'?wk.filter(w=>w.ok).length:1,monthly=full?(+cf.rateMonth)*mult:0,potMonthly=0,can=false;
+  let NDe=ND;while(NDe>1&&FIXH.has(isoI(m.a+NDe-1)))NDe--;
+  const mpend=dayLast<NDe;let need=wi.den,miss=Math.max(0,need-have),full=need>0&&need-have<=(+cf.monthMiss||0),mult=cf.monthMode==='week'?wk.filter(w=>w.ok).length:1,monthly=full?(+cf.rateMonth)*mult:0,potMonthly=0,can=false;
   if(mpend){need=FU.den;const so=wi.days.size-have,allow=FU.days.size-FU.den+(+cf.monthMiss||0);miss=Math.max(0,so-allow);full=false;monthly=0;can=need>0&&so<=allow;
     potMonthly=can?(+cf.rateMonth)*(cf.monthMode==='week'?wk.filter(w=>w.ok||(w.pend&&w.started&&w.can)).length:1):0}
   /* สิทธิ์ลดเกณฑ์นักขัต ใช้ได้ต่อเมื่อทั้งเดือนไม่หยุดเกินเงื่อนไข · ถ้าสิ้นเดือนหยุดเกิน คำนวณใหม่: สัปดาห์ที่ใช้สิทธิ์ต้องมาตามเกณฑ์เต็ม (ไม่ครบ = ไม่ได้ 300) และไม่ได้เบี้ยรายเดือนด้วย */
